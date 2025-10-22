@@ -1,0 +1,87 @@
+# Implementation Tasks for WebSocket plugin server + client
+
+Feature: WebSocket plugin server + client
+Branch: 001-websocket-plugin-server
+Generated: 2025-10-22
+
+## Phase 1 — Setup (Project initialization)
+
+- [ ] T001 Initialize repository folders and README for feature; create `server/web/`, `server/socket/`, `server/libraries/`, `client/python-client/` (file paths) - `specs/001-websocket-plugin-server/` -> populate top-level README and quickstart links
+- [ ] T002 [P] Create `server/web/package.json` with Node.js 18+ minimal dependencies (express, multer, helmet, dotenv) - `server/web/package.json`
+- [ ] T003 [P] Create `client/python-client/pyproject.toml` (or `requirements.txt`) listing `websockets` and test deps - `client/python-client/requirements.txt`
+- [ ] T004 [P] Add C++ `CMakeLists.txt` skeleton under `server/socket/` for building the WebSocket server (placeholder) - `server/socket/CMakeLists.txt`
+- [ ] T005 [P] Add `.gitignore` entries for build artifacts and uploaded libraries under `server/libraries/` - `.gitignore`
+
+## Phase 2 — Foundational (blocking prerequisites)
+
+- [ ] T006 Create OpenAPI contract stub for management endpoints (plugins upload, enable/disable, list) and `/api/commands` (if not present) - `specs/001-websocket-plugin-server/contracts/openapi.yaml`
+- [ ] T007 [P] Add manifest JSON schema file `specs/001-websocket-plugin-server/contracts/manifest_schema.json` and example valid/invalid manifests (used by validator) - `specs/001-websocket-plugin-server/contracts/manifest_schema.json`
+- [ ] T008 Implement server-side plugin validator module (Node.js) that validates manifest against schema on upload and stores manifest metadata - `server/web/src/plugin_validator.js`
+- [ ] T009 Implement basic management UI auth middleware (HTTP Basic) and configuration via env in `server/web/src/auth.js` - `server/web/src/auth.js`
+- [ ] T010 [P] Create `specs/001-websocket-plugin-server/contracts/plugin_context.json` describing the invocation context passed to plugins (client_id, message, timestamp, connection metadata) - `specs/001-websocket-plugin-server/contracts/plugin_context.json`
+- [ ] T011 [P] Create tests for manifest validation (unit): example valid manifest accepted, invalid manifests rejected - `server/web/tests/manifest_validation.test.js`
+
+## Phase 3 — User Story 1 (US1) P1: Basic messaging & client registration
+Goal: Provide WebSocket server, client registration, broadcast and direct message flows.
+Independent Test: Start server and two clients, register, broadcast, send direct message, assert expected recipients and acknowledgements.
+
+- [ ] T012 [US1] Create C++ WebSocket server skeleton that accepts connections and maintains client registry (configurable IP/port) - `server/socket/src/server.cpp`
+- [ ] T013 [US1] Implement client registration message handling and acknowledgement in the socket server - `server/socket/src/registration.cpp`
+- [ ] T014 [US1] Implement `broadcast` routing logic in server to relay messages to all connected clients - `server/socket/src/broadcast.cpp`
+- [ ] T015 [US1] Implement `direct_message` routing logic in server to deliver to specified client id - `server/socket/src/direct_message.cpp`
+- [ ] T016 [US1] Create a simple Python client script that can register and send `broadcast` and `direct_message` commands for manual testing - `client/python-client/cli.py`
+- [ ] T017 [US1] Add integration smoke test script to simulate two clients and assert SC-001/ack behavior (manual script) - `server/socket/tests/smoke_test.py`
+
+## Phase 4 — User Story 2 (US2) P2: Dynamic plugin loading via .so
+Goal: Upload, enable, and invoke commands from a plugin without server restart.
+Independent Test: Upload example echo plugin, enable, invoke, assert plugin invocation returned expected output.
+
+- [ ] T018 [US2] Implement upload endpoint in `server/web` that saves `.so` and manifest to `server/libraries/<plugin-id>/` and triggers validation - `server/web/src/routes/plugins.js`
+- [ ] T019 [US2] Implement in-process plugin loader in C++ (`dlopen` wrapper), manifest parsing, and registration of declared commands - `server/socket/src/plugin_loader.cpp`
+- [ ] T020 [US2] Implement enable/disable API and ensure server registers/unregisters plugin commands immediately - `server/web/src/routes/plugins.js` and `server/socket/src/plugin_manager.cpp`
+- [ ] T021 [US2] Add basic runtime guard wrapper in C++ for invoking plugin functions with timeouts and exception safety - `server/socket/src/plugin_guard.cpp`
+- [ ] T022 [US2] Provide an example plugin (echo-plugin) with manifest and build instructions under `server/libraries/examples/echo-plugin/` - `server/libraries/examples/echo-plugin/`
+- [ ] T023 [US2] Create integration test to upload, enable, invoke echo plugin and assert outputs - `server/web/tests/plugin_integration.test.js`
+
+## Phase 5 — User Story 3 (US3) P3: Plugin management UI
+Goal: Web UI to list plugins, show status, enable/disable/remove, and show logs/errors.
+Independent Test: Upload multiple plugins through UI and assert listing/status changes and ability to enable/disable.
+
+- [ ] T024 [US3] Implement plugin management UI page (Vite) with listing of plugins and controls to enable/disable/remove - `server/web/src/pages/plugins/` (index.html + JS)
+- [ ] T025 [US3] Implement backend endpoints for plugin list, enable/disable, remove, and plugin logs - `server/web/src/routes/plugins.js`
+- [ ] T026 [US3] Wire UI to backend endpoints (fetch list, enable/disable actions) and update UI state on success - `server/web/src/pages/plugins/app.js`
+- [ ] T027 [US3] Add frontend tests (if desired) - `server/web/tests/ui_plugins.test.js`
+
+## Phase 6 — Polish & Cross-cutting concerns
+
+- [ ] T028 Implement logging & audit for uploads and command invocations (uploader IP, checksum, timestamp, client id) - `server/web/src/logger.js` and `server/socket/src/logger.cpp`
+- [ ] T029 Implement emergency kill-switch API and UI control to disable plugin execution globally - `server/web/src/routes/admin.js` and `server/web/src/pages/admin/kill_switch.js`
+- [ ] T030 Add documentation for operator usage, deployment notes, and security recommendations in `specs/001-websocket-plugin-server/README.md`
+- [ ] T031 Create tasks for optional helper-process plugin isolation (deferred) - `specs/001-websocket-plugin-server/tasks.md` (appendix)
+
+## Dependencies & Execution Order
+
+- Must complete Phase 1 & 2 tasks (T001..T011) before core user stories (T012..T023) begin.
+- US1 tasks (T012..T017) should be implemented prior to US2 (T018..T023) where the socket server must support basic routing.
+- US3 (UI) can be worked in parallel with US2 backend endpoints once upload and enable APIs are ready (T018 & T020).
+
+## Parallel execution examples
+
+- Parallel group A: T002, T003, T004 can run concurrently (package scaffoldings).
+- Parallel group B: T018 (upload endpoint) and T019 (C++ loader) can be worked in parallel but must integrate before T020 (enable/disable sync).
+
+## Task counts
+
+- Total tasks: 31
+- US1 tasks: 6
+- US2 tasks: 6
+- US3 tasks: 4
+
+## Suggested MVP
+
+- Implement US1 fully (T012..T017) and minimal setup (T001..T011) plus logging (T028) and management UI basic auth (T009). Post-MVP: US2 & US3.
+
+---
+
+Tasks file: `specs/001-websocket-plugin-server/tasks.md`
+
