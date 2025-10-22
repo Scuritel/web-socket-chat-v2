@@ -1,0 +1,58 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Plugin Invocation Context",
+  "description": "Context object passed to plugin functions during command invocation",
+  "type": "object",
+  "required": ["client_id", "message", "timestamp"],
+  "properties": {
+    "client_id": {
+      "type": "string",
+      "description": "Unique identifier of the client invoking the command",
+      "minLength": 1
+    },
+    "connection_id": {
+      "type": "string",
+      "description": "WebSocket connection identifier"
+    },
+    "display_name": {
+      "type": "string",
+      "description": "Client display name (if provided during registration)"
+    },
+    "message": {
+      "type": "object",
+      "description": "The full message object sent by the client",
+      "required": ["command"],
+      "properties": {
+        "command": {
+          "type": "string",
+          "description": "Command name being invoked"
+        },
+        "args": {
+          "type": "object",
+          "description": "Command arguments (validated against input_schema)"
+        },
+        "message_id": {
+          "type": "string",
+          "description": "Unique message ID for correlation"
+        }
+      }
+    },
+    "timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO 8601 timestamp when the command was received by the server"
+    },
+    "metadata": {
+      "type": "object",
+      "description": "Additional connection metadata (IP, user agent, etc.)",
+      "properties": {
+        "remote_ip": {
+          "type": "string"
+        },
+        "user_agent": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

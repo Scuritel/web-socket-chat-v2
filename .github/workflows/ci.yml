@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  push:
+    branches: [ main, '0*-*' ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  web-tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server/web
+    
+    steps:
+      - uses: actions/checkout@v3
+      
+      - name: Setup Node.js
+        uses: actions/setup-node@v3
+        with:
+          node-version: '18'
+          cache: 'npm'
+          cache-dependency-path: server/web/package-lock.json
+      
+      - name: Install dependencies
+        run: npm ci
+      
+      - name: Run tests
+        run: npm test
+      
+      - name: Run linter (if configured)
+        run: npm run lint --if-present
+        continue-on-error: true
+
+  # Placeholder for perf smoke tests (T012B)
+  perf-smoke:
+    runs-on: ubuntu-latest
+    if: false  # Disabled until perf harness is implemented
+    steps:
+      - uses: actions/checkout@v3
+      - name: Run performance smoke test
+        run: echo "TODO - Implement perf harness (T012B)"
+
+  # Placeholder for C++ build and tests
+  socket-server:
+    runs-on: ubuntu-latest
+    if: false  # Disabled until C++ server is implemented (Phase 3)
+    steps:
+      - uses: actions/checkout@v3
+      - name: Build socket server
+        run: |
+          cd server/socket
+          mkdir build && cd build
+          cmake .. && make
+      - name: Run socket tests
+        run: echo "TODO - Implement socket server tests"
