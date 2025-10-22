@@ -89,7 +89,7 @@ std::string MessageRouter::handle_broadcast(int sender_fd, const std::string& co
     // Create broadcast message
     std::ostringstream broadcast_msg;
     broadcast_msg << "{\"type\":\"broadcast\","
-                 << "\"from\":\"" << sender->client_id << "\","
+                 << "\"from\":\"" << sender->display_name << "\","
                  << "\"message\":\"" << content << "\"}";
     
     std::string msg_str = broadcast_msg.str();
@@ -125,7 +125,7 @@ std::string MessageRouter::handle_direct_message(int sender_fd, const std::strin
     // Create direct message
     std::ostringstream dm;
     dm << "{\"type\":\"direct_message\","
-       << "\"from\":\"" << sender->client_id << "\","
+       << "\"from\":\"" << sender->display_name << "\","
        << "\"message\":\"" << content << "\"}";
     
     if (send_to_client(target->socket_fd, dm.str())) {

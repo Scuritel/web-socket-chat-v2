@@ -126,12 +126,17 @@ Connecting to ws://localhost:9000...
   • plugin_command
   • help
 
-🔧 Client Commands:
+� Available plugin commands:
+  • /echo                 - Echo back a message [echo-plugin]
+  • /greet                - Returns a greeting [my-plugin]
+
+�🔧 Client Commands:
   /help                              - Show this help
   /register [display_name]           - Register with server
   /broadcast <message>               - Send to all clients
   /dm <target_id> <message>          - Send private message
   /plugin <plugin_id> <cmd> [params] - Execute plugin
+  /<plugin_cmd> [args...]            - Execute plugin directly
   /status                            - Show connection info
   /quit                              - Exit
 
@@ -141,11 +146,18 @@ Connecting to ws://localhost:9000...
 [client-abc123]> /broadcast Hello World!
 ✅ Broadcast sent
 
-[client-abc123]> /plugin echo-plugin echo {"message":"testing"}
+[client-abc123]> /echo hello world
 ✅ Plugin response:
 {
   "status": "ok",
-  "result": "ECHO: testing"
+  "result": "ECHO: hello world"
+}
+
+[client-abc123]> /greet "John Doe" 30
+✅ Plugin response:
+{
+  "status": "ok",
+  "result": "Hello John Doe, age 30!"
 }
 ```
 
@@ -165,11 +177,12 @@ python interactive_client.py
 ```
 
 **Available Commands:**
-- `/help` - Show all available commands
+- `/help` - Show all available commands (including plugin commands)
 - `/register [name]` - Register with server (required first step)
 - `/broadcast <message>` - Send message to all connected clients
 - `/dm <client_id> <message>` - Send private message
-- `/plugin <id> <cmd> [params]` - Execute plugin command
+- `/plugin <id> <cmd> [params]` - Execute plugin command (full syntax)
+- `/<plugin_cmd> [args...]` - Execute plugin directly with positional arguments
 - `/status` - Show connection status
 - `/quit` - Exit client
 
@@ -181,11 +194,18 @@ python interactive_client.py
 [client-abc123]> /broadcast Hello everyone!
 ✅ Broadcast sent
 
-[client-abc123]> /plugin echo-plugin echo {"message":"test"}
+[client-abc123]> /echo hello world
 ✅ Plugin response:
 {
   "status": "ok",
-  "result": "ECHO: test"
+  "result": "ECHO: hello world"
+}
+
+[client-abc123]> /greet "John Doe" 30
+✅ Plugin response:
+{
+  "status": "ok",
+  "result": "Hello John Doe, age 30!"
 }
 
 [client-abc123]> /quit

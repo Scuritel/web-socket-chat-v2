@@ -21,24 +21,65 @@ class InteractiveClient:
         self.uri = f"ws://{host}:{port}"
         self.websocket: Optional[websockets.WebSocketClientProtocol] = None
         self.client_id = f"client-{uuid.uuid4().hex[:8]}"
+        self.display_name: Optional[str] = None
         self.registered = False
+        self.response_queue: asyncio.Queue = asyncio.Queue()
+        self.listener_task: Optional[asyncio.Task] = None
 
     async def connect(self):
         """Connect to the WebSocket server"""
         try:
             self.websocket = await websockets.connect(self.uri)
             print(f"✅ Connected to {self.uri}")
+            # Start background message listener
+            self.listener_task = asyncio.create_task(self.message_listener())
             return True
         except Exception as e:
             print(f"❌ Connection failed: {e}")
             return False
 
+    async def message_listener(self):
+        """Background task that receives all messages and routes them"""
+        try:
+            async for message in self.websocket:
+                try:
+                    data = json.loads(message)
+                    msg_type = data.get("type")
+
+                    # Route messages based on type
+                    if msg_type == "broadcast":
+                        # Display broadcast messages in real-time
+                        sender = data.get("from", "unknown")
+                        msg = data.get("message", "")
+                        print(f"\n📢 Broadcast from {sender}: {msg}")
+                        print(f"[{self.get_prompt_name()}]> ", end="", flush=True)
+                    elif msg_type == "direct_message":
+                        # Display direct messages in real-time
+                        sender = data.get("from", "unknown")
+                        msg = data.get("message", "")
+                        print(f"\n💬 Direct message from {sender}: {msg}")
+                        print(f"[{self.get_prompt_name()}]> ", end="", flush=True)
+                    else:
+                        # All other messages are command responses - put in queue
+                        await self.response_queue.put(data)
+
+                except json.JSONDecodeError:
+                    pass  # Ignore non-JSON messages
+
+        except websockets.exceptions.ConnectionClosed:
+            print("\n⚠️  Connection closed by server")
+        except Exception as e:
+            print(f"\n⚠️  Listener error: {e}")
+
     async def send_command(self, command: dict) -> dict:
-        """Send a command and wait for response"""
+        """Send a command and wait for response from queue"""
         try:
             await self.websocket.send(json.dumps(command))
-            response = await self.websocket.recv()
-            return json.loads(response)
+            # Wait for response from the message listener's queue
+            response = await asyncio.wait_for(self.response_queue.get(), timeout=10.0)
+            return response
+        except asyncio.TimeoutError:
+            return {"status": "error", "error": "Command timeout"}
         except Exception as e:
             return {"status": "error", "error": str(e)}
 
@@ -57,11 +98,16 @@ class InteractiveClient:
 
         if response.get("status") == "ok":
             self.registered = True
+            self.display_name = display_name  # Store display name for prompt
             print(f"✅ Registered as: {display_name} (ID: {self.client_id})")
         else:
             print(f"❌ Registration failed: {response.get('error', 'Unknown error')}")
 
         return response
+
+    def get_prompt_name(self) -> str:
+        """Get the name to display in the prompt"""
+        return self.display_name if self.display_name else self.client_id
 
     async def broadcast(self, message: str):
         """Send a broadcast message"""
@@ -71,11 +117,12 @@ class InteractiveClient:
 
         command = {"command": "broadcast", "message": message}
 
-        response = await self.send_command(command)
-        if response.get("status") == "ok":
+        # Send the broadcast - we'll see it come back via message_listener
+        try:
+            await self.websocket.send(json.dumps(command))
             print("✅ Broadcast sent")
-        else:
-            print(f"❌ Broadcast failed: {response.get('error')}")
+        except Exception as e:
+            print(f"❌ Broadcast failed: {e}")
 
     async def direct_message(self, target_id: str, message: str):
         """Send a direct message to another client"""
@@ -151,15 +198,31 @@ class InteractiveClient:
         print('  /plugin echo-plugin echo {"message":"test"}')
         print()
 
-    async def show_status(self):
+    def show_status(self):
         """Show connection and registration status"""
+        # Check if websocket is connected
+        is_connected = False
+        if self.websocket:
+            try:
+                # The 'open' property is True if connection is open
+                is_connected = not self.websocket.closed
+            except AttributeError:
+                # Fallback: check if websocket object exists and has state
+                try:
+                    is_connected = hasattr(self.websocket, "send")
+                except Exception:
+                    is_connected = False
+
         print("\n📊 Status:")
-        print(
-            f"  Connected: {'✅ Yes' if self.websocket and not self.websocket.closed else '❌ No'}"
-        )
+        print(f"  Connected: {'✅ Yes' if is_connected else '❌ No'}")
         print(f"  Registered: {'✅ Yes' if self.registered else '❌ No'}")
+        print(
+            f"  Display Name: {self.display_name if self.display_name else 'Not set'}"
+        )
         print(f"  Client ID: {self.client_id}")
         print(f"  Server: {self.uri}")
+        if not is_connected and self.websocket:
+            print("  ⚠️  Connection was lost. Use /quit and restart the client.")
         print()
 
     async def run_interactive(self):
@@ -175,15 +238,12 @@ class InteractiveClient:
         print("\nType /help to see available commands")
         print("Type /quit to exit\n")
 
-        # Start listening for incoming messages in background
-        asyncio.create_task(self.listen_for_messages())
-
         try:
             while True:
                 try:
                     # Get user input
                     user_input = await asyncio.get_event_loop().run_in_executor(
-                        None, input, f"[{self.client_id}]> "
+                        None, input, f"[{self.get_prompt_name()}]> "
                     )
 
                     if not user_input.strip():
@@ -232,7 +292,7 @@ class InteractiveClient:
                             await self.plugin_command(plugin_id, plugin_cmd, params)
 
                     elif command == "/status":
-                        await self.show_status()
+                        self.show_status()
 
                     else:
                         print(f"❌ Unknown command: {command}")
@@ -245,35 +305,11 @@ class InteractiveClient:
                     break
 
         finally:
+            if self.listener_task and not self.listener_task.done():
+                self.listener_task.cancel()
             if self.websocket:
                 await self.websocket.close()
                 print("✅ Connection closed")
-
-    async def listen_for_messages(self):
-        """Listen for incoming messages from server"""
-        try:
-            async for message in self.websocket:
-                try:
-                    data = json.loads(message)
-
-                    # Handle different message types
-                    if data.get("type") == "broadcast":
-                        sender = data.get("from", "unknown")
-                        msg = data.get("message", "")
-                        print(f"\n📢 Broadcast from {sender}: {msg}")
-                        print(f"[{self.client_id}]> ", end="", flush=True)
-
-                    elif data.get("type") == "direct_message":
-                        sender = data.get("from", "unknown")
-                        msg = data.get("message", "")
-                        print(f"\n💬 Direct message from {sender}: {msg}")
-                        print(f"[{self.client_id}]> ", end="", flush=True)
-
-                except json.JSONDecodeError:
-                    pass  # Ignore non-JSON messages
-
-        except websockets.exceptions.ConnectionClosed:
-            print("\n⚠️  Connection closed by server")
 
 
 async def main():
