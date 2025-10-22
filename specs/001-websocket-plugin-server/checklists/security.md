@@ -97,3 +97,10 @@ Checklist file: `specs/001-websocket-plugin-server/checklists/security.md`
 Item count: 30 (CHK001..CHK030)
 
 Reminder: This checklist tests the written requirements (completeness, clarity, consistency, measurability) — it intentionally avoids implementation test wording ("verify", "test", "confirm").
+
+## Implementation notes (automated edits)
+
+- [x] Web-side rate-limiter implemented: `server/web/src/rate_limiter.js` and middleware wired to management endpoints in `server/web/src/index.js`. Tests added at `server/web/test/rate_limit.test.js` and verified (mocha: 1 test observes 429 behavior).
+- [x] Emergency kill-switch API implemented and persisted: `server/web/src/routes/admin.js` with persistence under `server/web/data/kill_switch.json`. Tests added at `server/web/test/admin.test.js` and `server/web/test/admin_persistence.test.js`.
+
+These notes document run-time controls implemented in the web management layer. The kill-switch enforcement at the socket runtime (C++ `server/socket/`) is pending and tracked as a high-priority task in `specs/001-websocket-plugin-server/tasks.md` (wire kill-switch into plugin invocation path).

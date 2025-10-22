@@ -63,6 +63,10 @@ Independent Test: Upload multiple plugins through UI and assert listing/status c
 
 - [ ] T028 Implement logging & audit for uploads and command invocations (uploader IP, checksum, timestamp, client id) - `server/web/src/logger.js` and `server/socket/src/logger.cpp`
 - [ ] T029 Implement emergency kill-switch API and UI control to disable plugin execution globally - `server/web/src/routes/admin.js` and `server/web/src/pages/admin/kill_switch.js`
+
+<!-- Implementation status updates -->
+- [x] T012C (web-side) Implemented web-side rate-limiter and tests: `server/web/src/rate_limiter.js`, `server/web/test/rate_limit.test.js`. C++ rate-limiter (`server/socket/src/rate_limiter.cpp`) remains TODO.
+- [x] T029 (web-side) Implemented emergency kill-switch API and persistence: `server/web/src/routes/admin.js`, `server/web/data/kill_switch.json`. Socket runtime enforcement remains TODO (see T019/T021).
 - [ ] T030 Add documentation for operator usage, deployment notes, and security recommendations in `specs/001-websocket-plugin-server/README.md`
 - [ ] T031 Create tasks for optional helper-process plugin isolation (deferred) - `specs/001-websocket-plugin-server/tasks.md` (appendix)
 
