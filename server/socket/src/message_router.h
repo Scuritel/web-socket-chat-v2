@@ -35,14 +35,14 @@ public:
     std::string handle_plugin_command(int sender_fd, const std::string& plugin_id,
                                      const std::string& command,
                                      const std::string& params);
+    
+    // Helper to send message to specific client (public for server broadcasts)
+    bool send_to_client(int socket_fd, const std::string& message);
 
 private:
     std::shared_ptr<ClientRegistry> registry_;
     std::shared_ptr<PluginLoader> plugin_loader_;
     std::shared_ptr<MessageHistory> message_history_;
-    
-    // Helper to send message to specific client
-    bool send_to_client(int socket_fd, const std::string& message);
     
     // Helper to build rich context for plugins
     std::string build_plugin_context(int sender_fd, const std::string& params);

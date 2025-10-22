@@ -8,6 +8,11 @@
 #include <thread>
 #include <atomic>
 #include <chrono>
+#include <functional>
+
+// Callback for plugin lifecycle events
+// Parameters: plugin_id, event_type ("loaded" or "unloaded"), plugin_name, command_count
+typedef std::function<void(const std::string&, const std::string&, const std::string&, int)> PluginEventCallback;
 
 class PluginManager {
 public:
@@ -24,11 +29,15 @@ public:
     // Check for plugin state changes and apply them
     void check_and_apply_changes();
     
+    // Set callback for plugin lifecycle events
+    void set_event_callback(PluginEventCallback callback);
+    
 private:
     std::shared_ptr<PluginLoader> loader_;
     std::string plugins_path_;
     std::atomic<bool> running_;
     std::unique_ptr<std::thread> monitor_thread_;
+    PluginEventCallback event_callback_;
     
     // Check if plugin should be enabled based on .enabled flag
     bool should_be_enabled(const std::string& plugin_id);

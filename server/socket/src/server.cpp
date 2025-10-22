@@ -8,6 +8,7 @@
 #include "kill_switch.h"
 #include "logger.h"
 #include <iostream>
+#include <sstream>
 #include <cstring>
 #include <chrono>
 #include <sys/socket.h>
@@ -78,6 +79,32 @@ int main(int argc, char* argv[]) {
     // Initialize plugin manager and start monitoring for enable/disable changes
     std::string plugins_path = "../../plugins";
     auto plugin_manager = std::make_shared<PluginManager>(plugin_loader, plugins_path);
+    
+    // Register callback to broadcast plugin lifecycle events to all clients
+    plugin_manager->set_event_callback(
+        [&registry, &router](const std::string& plugin_id, const std::string& event,
+                            const std::string& plugin_name, int cmd_count) {
+            // Build broadcast message
+            std::ostringstream msg;
+            msg << "{\"type\":\"plugin_event\",";
+            msg << "\"event\":\"" << event << "\",";
+            msg << "\"plugin_id\":\"" << plugin_id << "\",";
+            msg << "\"plugin_name\":\"" << plugin_name << "\",";
+            msg << "\"command_count\":" << cmd_count << "}";
+            
+            std::string message = msg.str();
+            std::cout << "Broadcasting plugin event: " << message << std::endl;
+            
+            // Send to all registered clients
+            auto clients = registry->get_all_clients();
+            for (const auto& client : clients) {
+                if (client->registered) {
+                    router.send_to_client(client->socket_fd, message);
+                }
+            }
+        }
+    );
+    
     plugin_manager->start_monitoring();
     std::cout << "Plugin manager started (monitoring " << plugins_path << ")" << std::endl;
     

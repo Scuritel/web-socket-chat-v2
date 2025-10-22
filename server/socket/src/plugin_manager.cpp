@@ -15,6 +15,10 @@ PluginManager::~PluginManager() {
     stop_monitoring();
 }
 
+void PluginManager::set_event_callback(PluginEventCallback callback) {
+    event_callback_ = callback;
+}
+
 void PluginManager::start_monitoring() {
     if (running_) {
         return;
@@ -122,6 +126,16 @@ void PluginManager::scan_plugins() {
                 
                 if (success) {
                     std::cout << "✓ Plugin loaded: " << plugin_id << std::endl;
+                    
+                    // Notify clients about plugin load
+                    if (event_callback_) {
+                        auto plugin = loader_->get_plugin(plugin_id);
+                        if (plugin) {
+                            int command_count = plugin->commands.size();
+                            std::string plugin_name = plugin->name.empty() ? plugin_id : plugin->name;
+                            event_callback_(plugin_id, "loaded", plugin_name, command_count);
+                        }
+                    }
                 } else {
                     std::cerr << "✗ Failed to load plugin: " << plugin_id << std::endl;
                 }
@@ -129,10 +143,25 @@ void PluginManager::scan_plugins() {
             else if (!should_enable && is_loaded) {
                 // Plugin should be disabled but is loaded -> unload it
                 std::cout << "Unloading plugin: " << plugin_id << std::endl;
+                
+                // Get plugin info before unloading
+                std::string plugin_name = plugin_id;
+                if (event_callback_) {
+                    auto plugin = loader_->get_plugin(plugin_id);
+                    if (plugin) {
+                        plugin_name = plugin->name.empty() ? plugin_id : plugin->name;
+                    }
+                }
+                
                 bool success = loader_->unload_plugin(plugin_id);
                 
                 if (success) {
                     std::cout << "✓ Plugin unloaded: " << plugin_id << std::endl;
+                    
+                    // Notify clients about plugin unload
+                    if (event_callback_) {
+                        event_callback_(plugin_id, "unloaded", plugin_name, 0);
+                    }
                 } else {
                     std::cerr << "✗ Failed to unload plugin: " << plugin_id << std::endl;
                 }

@@ -91,6 +91,35 @@ class InteractiveClient:
                         msg = data.get("message", "")
                         print(f"\n💬 Direct message from {sender}: {msg}")
                         print(f"[{self.get_prompt_name()}]> ", end="", flush=True)
+                    elif msg_type == "plugin_event":
+                        # Handle plugin lifecycle events
+                        event = data.get("event")
+                        plugin_name = data.get("plugin_name", "")
+                        plugin_id = data.get("plugin_id", "")
+                        cmd_count = data.get("command_count", 0)
+
+                        if event == "loaded":
+                            print(
+                                f"\n🔌 Plugin loaded: {plugin_name} ({cmd_count} commands)"
+                            )
+
+                            # Refresh commands in background after small delay
+                            # Delay prevents race condition if user types command immediately
+                            async def delayed_refresh():
+                                await asyncio.sleep(0.5)  # 500ms delay
+                                await self.load_plugin_commands(silent=True)
+
+                            asyncio.create_task(delayed_refresh())
+                        elif event == "unloaded":
+                            print(f"\n🔌 Plugin unloaded: {plugin_name}")
+                            # Remove commands from this plugin immediately
+                            self.plugin_commands = {
+                                cmd: (pid, pcmd)
+                                for cmd, (pid, pcmd) in self.plugin_commands.items()
+                                if pid != plugin_id
+                            }
+
+                        print(f"[{self.get_prompt_name()}]> ", end="", flush=True)
                     else:
                         # All other messages (including command responses) - put in queue
                         # Command responses have "status" field, not "type"
@@ -265,28 +294,57 @@ class InteractiveClient:
 
         self.print_client_help()
 
-    async def load_plugin_commands(self):
-        """Load available plugin commands from the management API"""
+    async def load_plugin_commands(self, silent=False):
+        """Load available plugin commands from the server
+
+        Args:
+            silent: If True, send help command directly without using response queue.
+                   Used for background refreshes to avoid interfering with user commands.
+        """
         try:
-            # Get plugins from management API
-            import aiohttp
-
-            async with aiohttp.ClientSession() as session:
-                # Try to get plugins list
-                async with session.get(f"http://{self.host}:3000/api/plugins") as resp:
-                    if resp.status == 200:
-                        data = await resp.json()
-                        plugins = data.get("plugins", [])
-
-                        # Build command shortcuts map
+            if silent:
+                # Send help command directly and wait for response in message listener
+                # We'll parse it when it arrives, without blocking user commands
+                command = {"command": "help"}
+                await self.websocket.send(json.dumps(command))
+                # The response will be processed by message_listener and put in queue
+                # We need to consume it to prevent it from being picked up by a user command
+                try:
+                    response = await asyncio.wait_for(
+                        self.response_queue.get(), timeout=2.0
+                    )
+                    # Extract plugin commands from response
+                    if response.get("plugins"):
                         self.plugin_commands = {}
-                        for plugin in plugins:
-                            if plugin.get("enabled"):
-                                plugin_id = plugin.get("id")
-                                commands = plugin.get("commands", [])
-                                for cmd in commands:
+                        for plugin in response["plugins"]:
+                            plugin_id = plugin.get("id", "")
+                            commands = plugin.get("commands", [])
+                            for cmd in commands:
+                                cmd_name = cmd.get("name", "")
+                                if cmd_name:
                                     # Map command name to (plugin_id, command_name)
-                                    self.plugin_commands[cmd] = (plugin_id, cmd)
+                                    self.plugin_commands[cmd_name] = (
+                                        plugin_id,
+                                        cmd_name,
+                                    )
+                except asyncio.TimeoutError:
+                    pass  # Timeout is OK for silent refresh
+            else:
+                # Normal mode - use send_command for user-initiated help
+                command = {"command": "help"}
+                response = await self.send_command(command)
+
+                # Extract plugin commands from response
+                if response.get("plugins"):
+                    self.plugin_commands = {}
+                    for plugin in response["plugins"]:
+                        plugin_id = plugin.get("id", "")
+                        commands = plugin.get("commands", [])
+                        for cmd in commands:
+                            cmd_name = cmd.get("name", "")
+                            if cmd_name:
+                                # Map command name to (plugin_id, command_name)
+                                self.plugin_commands[cmd_name] = (plugin_id, cmd_name)
         except Exception:
             # Silently fail - plugin commands just won't be available as shortcuts
             pass
