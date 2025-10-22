@@ -29,6 +29,14 @@ class InteractiveClient:
         self.intentional_close = False  # Track if user requested close
         self.plugin_commands = {}  # Maps command name to (plugin_id, command_name)
 
+    def render_template(self, template: str, data: dict) -> str:
+        """Render a template with data placeholders"""
+        result = template
+        for key, value in data.items():
+            placeholder = f"{{{key}}}"
+            result = result.replace(placeholder, str(value))
+        return result
+
     async def connect(self):
         """Connect to the WebSocket server"""
         try:
@@ -69,6 +77,8 @@ class InteractiveClient:
                     msg_type = data.get("type")
 
                     # Route messages based on type
+                    # Broadcast/direct message notifications have "type" field
+                    # Command responses have "status" field
                     if msg_type == "broadcast":
                         # Display broadcast messages in real-time
                         sender = data.get("from", "unknown")
@@ -82,7 +92,8 @@ class InteractiveClient:
                         print(f"\n💬 Direct message from {sender}: {msg}")
                         print(f"[{self.get_prompt_name()}]> ", end="", flush=True)
                     else:
-                        # All other messages are command responses - put in queue
+                        # All other messages (including command responses) - put in queue
+                        # Command responses have "status" field, not "type"
                         await self.response_queue.put(data)
 
                 except json.JSONDecodeError:
@@ -143,12 +154,14 @@ class InteractiveClient:
 
         command = {"command": "broadcast", "message": message}
 
-        # Send the broadcast - we'll see it come back via message_listener
-        try:
-            await self.websocket.send(json.dumps(command))
-            print("✅ Broadcast sent")
-        except Exception as e:
-            print(f"❌ Broadcast failed: {e}")
+        # Send the broadcast and wait for acknowledgement
+        response = await self.send_command(command)
+
+        if response.get("status") == "ok":
+            recipients = response.get("recipients", 0)
+            print(f"✅ Broadcast sent to {recipients} recipient(s)")
+        else:
+            print(f"❌ Broadcast failed: {response.get('error', 'Unknown error')}")
 
     async def direct_message(self, target_id: str, message: str):
         """Send a direct message to another client"""
@@ -190,13 +203,20 @@ class InteractiveClient:
         response = await self.send_command(command)
 
         if response.get("status") == "ok":
-            # Print the actual result from the plugin
-            if "message" in response:
+            # Priority 1: Template-based response (v2.1)
+            if "template" in response and "data" in response:
+                template = response["template"]
+                data = response["data"]
+                rendered = self.render_template(template, data)
+                print(f"✅ {rendered}")
+            # Priority 2: Plain text message (v2.0 backward compatibility)
+            elif "message" in response:
                 print(f"✅ {response['message']}")
+            # Priority 3: Result field (v2.0 backward compatibility)
             elif "result" in response:
                 print(f"✅ {response['result']}")
+            # Fallback: Unknown format
             else:
-                # Fallback to full response if no message/result field
                 print("✅ Plugin response:")
                 print(json.dumps(response, indent=2))
         else:

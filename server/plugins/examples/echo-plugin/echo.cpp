@@ -77,7 +77,11 @@ PLUGIN_API std::string cmd_echo(const std::string& context) {
     std::string message = extract_string(context, "message");
     
     std::ostringstream response;
-    response << "{\"status\":\"ok\",\"message\":\"" << message << "\"}";
+    response << "{\"status\":\"ok\",";
+    response << "\"template\":\"{message}\",";
+    response << "\"data\":{";
+    response << "\"message\":\"" << message << "\"";
+    response << "}}";
     return response.str();
 }
 
@@ -90,7 +94,11 @@ PLUGIN_API std::string cmd_uppercase(const std::string& context) {
                    [](unsigned char c){ return std::toupper(c); });
     
     std::ostringstream response;
-    response << "{\"status\":\"ok\",\"result\":\"" << message << "\"}";
+    response << "{\"status\":\"ok\",";
+    response << "\"template\":\"{result}\",";
+    response << "\"data\":{";
+    response << "\"result\":\"" << message << "\"";
+    response << "}}";
     return response.str();
 }
 
@@ -102,7 +110,11 @@ PLUGIN_API std::string cmd_reverse(const std::string& context) {
     std::string reversed(message.rbegin(), message.rend());
     
     std::ostringstream response;
-    response << "{\"status\":\"ok\",\"result\":\"" << reversed << "\"}";
+    response << "{\"status\":\"ok\",";
+    response << "\"template\":\"{result}\",";
+    response << "\"data\":{";
+    response << "\"result\":\"" << reversed << "\"";
+    response << "}}";
     return response.str();
 }
 

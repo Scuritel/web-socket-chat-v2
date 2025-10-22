@@ -312,8 +312,15 @@ std::string MessageRouter::build_plugin_context(int sender_fd, const std::string
     context << "],";
     
     // Add server statistics
+    // Count only registered users for consistency
+    int registered_count = 0;
+    for (const auto& client : clients) {
+        if (client->registered) {
+            registered_count++;
+        }
+    }
     context << "\"server_stats\":{";
-    context << "\"connected_users\":" << clients.size();
+    context << "\"connected_users\":" << registered_count;
     if (message_history_) {
         context << ",\"total_messages\":" << message_history_->get_total_count();
         context << ",\"broadcast_messages\":" << message_history_->get_broadcast_count();

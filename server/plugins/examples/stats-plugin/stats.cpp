@@ -2,6 +2,7 @@
 #include <string>
 #include <sstream>
 #include <cstring>
+#include <vector>
 
 // Platform-specific symbol export
 #ifdef _WIN32
@@ -106,21 +107,39 @@ int count_array_items(const std::string& json, const std::string& array_key) {
     
     start += pattern.length();
     
-    // Count commas + 1 (if not empty array)
-    int count = 0;
-    int depth = 1;  // We're inside the array
-    bool empty = true;
+    // Special case: empty array "[]"
+    size_t first_non_space = start;
+    while (first_non_space < json.length() && 
+           (json[first_non_space] == ' ' || json[first_non_space] == '\n')) {
+        first_non_space++;
+    }
+    if (first_non_space < json.length() && json[first_non_space] == ']') {
+        return 0; // Empty array
+    }
     
-    for (size_t i = start; i < json.length() && depth > 0; ++i) {
-        if (json[i] == '[') depth++;
-        else if (json[i] == ']') depth--;
-        else if (json[i] == ',' && depth == 1) count++;
-        else if (depth == 1 && json[i] != ' ' && json[i] != '\n' && json[i] != ']') {
-            empty = false;
+    // Count commas at depth 1 (inside the array, not in nested objects/arrays)
+    int count = 0;
+    int depth = 0; // Start at 0, we're at the first character after '['
+    
+    for (size_t i = start; i < json.length(); ++i) {
+        char c = json[i];
+        
+        if (c == '{' || c == '[') {
+            depth++;
+        } else if (c == '}' || c == ']') {
+            depth--;
+            if (depth < 0) {
+                // We've closed the main array, stop counting
+                break;
+            }
+        } else if (c == ',' && depth == 0) {
+            // Comma at the top level of the array
+            count++;
         }
     }
     
-    return empty ? 0 : count + 1;
+    // Number of items = number of commas + 1
+    return count + 1;
 }
 
 // Command: Get server statistics
@@ -131,14 +150,17 @@ extern "C" PLUGIN_API std::string cmd_stats(const std::string& context) {
     int broadcast_messages = extract_number(context, "broadcast_messages");
     int private_messages = extract_number(context, "private_messages");
     
-    std::ostringstream message;
-    message << "📊 Server Stats: " << connected_users << " users connected | ";
-    message << total_messages << " total messages (";
-    message << broadcast_messages << " broadcast, ";
-    message << private_messages << " private)";
-    
     std::ostringstream response;
-    response << "{\"status\":\"ok\",\"message\":\"" << message.str() << "\"}";
+    response << "{\"status\":\"ok\",";
+    response << "\"template\":\"📊 Server Stats: {users} user{user_plural} | {total} message{msg_plural} ({broadcast} broadcast, {private} private)\",";
+    response << "\"data\":{";
+    response << "\"users\":" << connected_users << ",";
+    response << "\"user_plural\":\"" << (connected_users == 1 ? "" : "s") << "\",";
+    response << "\"total\":" << total_messages << ",";
+    response << "\"msg_plural\":\"" << (total_messages == 1 ? "" : "s") << "\",";
+    response << "\"broadcast\":" << broadcast_messages << ",";
+    response << "\"private\":" << private_messages;
+    response << "}}";
     return response.str();
 }
 
@@ -147,15 +169,13 @@ extern "C" PLUGIN_API std::string cmd_stats(const std::string& context) {
 extern "C" PLUGIN_API std::string cmd_user_count(const std::string& context) {
     int user_count = count_array_items(context, "users");
     
-    std::ostringstream message;
-    if (user_count == 1) {
-        message << user_count << " user connected";
-    } else {
-        message << user_count << " users connected";
-    }
-    
     std::ostringstream response;
-    response << "{\"status\":\"ok\",\"message\":\"" << message.str() << "\"}";
+    response << "{\"status\":\"ok\",";
+    response << "\"template\":\"{count} user{plural} connected\",";
+    response << "\"data\":{";
+    response << "\"count\":" << user_count << ",";
+    response << "\"plural\":\"" << (user_count == 1 ? "" : "s") << "\"";
+    response << "}}";
     return response.str();
 }
 
@@ -213,11 +233,13 @@ extern "C" PLUGIN_API std::string cmd_user_info(const std::string& context) {
         return "{\"status\":\"error\",\"error\":\"No sender information\"}";
     }
     
-    std::ostringstream message;
-    message << "👤 You are: " << display_name << " (ID: " << client_id << ")";
-    
     std::ostringstream response;
-    response << "{\"status\":\"ok\",\"message\":\"" << message.str() << "\"}";
+    response << "{\"status\":\"ok\",";
+    response << "\"template\":\"👤 You are: {display_name} (ID: {client_id})\",";
+    response << "\"data\":{";
+    response << "\"display_name\":\"" << display_name << "\",";
+    response << "\"client_id\":\"" << client_id << "\"";
+    response << "}}";
     return response.str();
 }
 
@@ -225,14 +247,12 @@ extern "C" PLUGIN_API std::string cmd_user_info(const std::string& context) {
 extern "C" PLUGIN_API std::string cmd_message_count(const std::string& context) {
     int total_messages = extract_number(context, "total_messages");
     
-    std::ostringstream message;
-    if (total_messages == 1) {
-        message << total_messages << " message sent";
-    } else {
-        message << total_messages << " messages sent";
-    }
-    
     std::ostringstream response;
-    response << "{\"status\":\"ok\",\"message\":\"" << message.str() << "\"}";
+    response << "{\"status\":\"ok\",";
+    response << "\"template\":\"{count} message{plural} sent\",";
+    response << "\"data\":{";
+    response << "\"count\":" << total_messages << ",";
+    response << "\"plural\":\"" << (total_messages == 1 ? "" : "s") << "\"";
+    response << "}}";
     return response.str();
 }

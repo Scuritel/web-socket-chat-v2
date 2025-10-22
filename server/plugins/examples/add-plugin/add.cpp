@@ -127,7 +127,11 @@ PLUGIN_API std::string cmd_add(const std::string& context) {
     double result = a + b;
     
     std::ostringstream response;
-    response << "{\"status\":\"ok\",\"result\":" << result << "}";
+    response << "{\"status\":\"ok\",";
+    response << "\"template\":\"{result}\",";
+    response << "\"data\":{";
+    response << "\"result\":" << result;
+    response << "}}";
     return response.str();
 }
 
@@ -153,7 +157,11 @@ PLUGIN_API std::string cmd_multiply(const std::string& context) {
     double result = a * b;
     
     std::ostringstream response;
-    response << "{\"status\":\"ok\",\"result\":" << result << "}";
+    response << "{\"status\":\"ok\",";
+    response << "\"template\":\"{result}\",";
+    response << "\"data\":{";
+    response << "\"result\":" << result;
+    response << "}}";
     return response.str();
 }
 
