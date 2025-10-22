@@ -38,6 +38,13 @@ public:
     
     // Helper to send message to specific client (public for server broadcasts)
     bool send_to_client(int socket_fd, const std::string& message);
+    
+    // Apply message transformations from all plugins
+    std::string apply_message_transformations(const std::string& content,
+                                             const std::string& sender_id,
+                                             const std::string& sender_name,
+                                             const std::string& type,
+                                             const std::string& target_id = "");
 
 private:
     std::shared_ptr<ClientRegistry> registry_;

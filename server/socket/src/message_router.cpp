@@ -41,6 +41,35 @@ static std::string json_get_string(const std::string& json, const std::string& k
     return "";  // No closing quote found
 }
 
+// Helper to escape JSON strings
+static std::string escape_json(const std::string& str) {
+    std::string result;
+    result.reserve(str.size() * 2);  // Reserve extra space for escapes
+    
+    for (char c : str) {
+        switch (c) {
+            case '"':  result += "\\\""; break;
+            case '\\': result += "\\\\"; break;
+            case '\b': result += "\\b"; break;
+            case '\f': result += "\\f"; break;
+            case '\n': result += "\\n"; break;
+            case '\r': result += "\\r"; break;
+            case '\t': result += "\\t"; break;
+            default:
+                if (c < 0x20) {
+                    // Control character - escape as unicode
+                    char buf[8];
+                    snprintf(buf, sizeof(buf), "\\u%04x", (unsigned char)c);
+                    result += buf;
+                } else {
+                    result += c;
+                }
+        }
+    }
+    
+    return result;
+}
+
 MessageRouter::MessageRouter(std::shared_ptr<ClientRegistry> registry,
                            std::shared_ptr<PluginLoader> plugin_loader,
                            std::shared_ptr<MessageHistory> message_history)
@@ -99,22 +128,87 @@ std::string MessageRouter::handle_registration(int socket_fd, const std::string&
     }
 }
 
+std::string MessageRouter::apply_message_transformations(
+    const std::string& content,
+    const std::string& sender_id,
+    const std::string& sender_name,
+    const std::string& type,
+    const std::string& target_id
+) {
+    std::string transformed = content;
+    
+    // Get all loaded plugins
+    auto plugin_ids = plugin_loader_->get_all_plugin_ids();
+    
+    for (const auto& plugin_id : plugin_ids) {
+        // Check if plugin has transform_message function
+        auto transform_func = plugin_loader_->get_transform_function(plugin_id);
+        if (!transform_func) continue;
+        
+        // Build context JSON
+        std::ostringstream ctx;
+        ctx << "{\"message\":{";
+        ctx << "\"content\":\"" << escape_json(transformed) << "\",";
+        ctx << "\"sender_id\":\"" << escape_json(sender_id) << "\",";
+        ctx << "\"sender_name\":\"" << escape_json(sender_name) << "\",";
+        ctx << "\"type\":\"" << type << "\"";
+        if (!target_id.empty()) {
+            ctx << ",\"target_id\":\"" << escape_json(target_id) << "\"";
+        }
+        ctx << "}}";
+        
+        // Call plugin transformation
+        try {
+            const char* result = transform_func(ctx.str().c_str());
+            if (result) {
+                // Parse result
+                std::string result_json(result);
+                std::string action = json_get_string(result_json, "action");
+                
+                if (action == "transform") {
+                    // Extract transformed content
+                    std::string new_content = json_get_string(result_json, "content");
+                    if (!new_content.empty()) {
+                        transformed = new_content;
+                    }
+                }
+                // If action is "pass" or anything else, keep current content
+            }
+        } catch (...) {
+            // Plugin transformation failed, continue with current content
+            std::cerr << "Warning: Plugin " << plugin_id 
+                     << " transformation failed" << std::endl;
+        }
+    }
+    
+    return transformed;
+}
+
 std::string MessageRouter::handle_broadcast(int sender_fd, const std::string& content) {
     auto sender = registry_->get_client(sender_fd);
     if (!sender || !sender->registered) {
         return "{\"status\":\"error\",\"error\":\"Not registered\"}";
     }
     
-    // Record message in history
+    // Apply message transformations from plugins
+    std::string transformed_content = apply_message_transformations(
+        content,
+        sender->client_id,
+        sender->display_name,
+        "broadcast",
+        ""
+    );
+    
+    // Record message in history (use original content for history)
     if (message_history_) {
         message_history_->add_message(sender->client_id, sender->display_name, content, "broadcast");
     }
     
-    // Create broadcast message
+    // Create broadcast message with transformed content
     std::ostringstream broadcast_msg;
     broadcast_msg << "{\"type\":\"broadcast\","
-                 << "\"from\":\"" << sender->display_name << "\","
-                 << "\"message\":\"" << content << "\"}";
+                 << "\"from\":\"" << escape_json(sender->display_name) << "\","
+                 << "\"message\":\"" << escape_json(transformed_content) << "\"}";
     
     std::string msg_str = broadcast_msg.str();
     int sent_count = 0;
@@ -146,16 +240,25 @@ std::string MessageRouter::handle_direct_message(int sender_fd, const std::strin
         return "{\"status\":\"error\",\"error\":\"Target client not found\"}";
     }
     
-    // Record message in history
+    // Apply message transformations from plugins
+    std::string transformed_content = apply_message_transformations(
+        content,
+        sender->client_id,
+        sender->display_name,
+        "direct_message",
+        target_id
+    );
+    
+    // Record message in history (use original content for history)
     if (message_history_) {
         message_history_->add_message(sender->client_id, sender->display_name, content, "direct", target_id);
     }
     
-    // Create direct message
+    // Create direct message with transformed content
     std::ostringstream dm;
     dm << "{\"type\":\"direct_message\","
-       << "\"from\":\"" << sender->display_name << "\","
-       << "\"message\":\"" << content << "\"}";
+       << "\"from\":\"" << escape_json(sender->display_name) << "\","
+       << "\"message\":\"" << escape_json(transformed_content) << "\"}";
     
     if (send_to_client(target->socket_fd, dm.str())) {
         return "{\"status\":\"ok\",\"command\":\"direct_message\"}";

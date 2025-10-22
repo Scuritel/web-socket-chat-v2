@@ -12,6 +12,15 @@
 // Takes JSON context and returns JSON result
 typedef std::string (*PluginCommandFunc)(const std::string& context);
 
+// Message transformation function signature
+// Takes message context JSON, returns transformation result JSON or nullptr
+typedef const char* (*PluginTransformFunc)(const char* context);
+
+// Lifecycle callbacks
+typedef void (*PluginOnLoadFunc)(const char* state_dir);
+typedef void (*PluginOnUnloadFunc)();
+typedef void (*PluginSaveStateFunc)(const char* state_dir);
+
 // Manifest command info
 struct ManifestCommand {
     std::string name;
@@ -28,6 +37,15 @@ struct PluginInfo {
     void* handle;  // dlopen handle
     std::unordered_map<std::string, PluginCommandFunc> commands;
     std::vector<ManifestCommand> manifest_commands;  // Command metadata
+    
+    // Extension hooks (optional, may be nullptr)
+    PluginTransformFunc transform_message;  // Message transformation hook
+    PluginOnLoadFunc on_load;               // Called when plugin loads
+    PluginOnUnloadFunc on_unload;           // Called when plugin unloads
+    PluginSaveStateFunc save_state;         // Called to persist state
+    
+    bool has_transform;  // Flag from manifest
+    bool requires_admin;  // Requires admin privileges
 };
 
 class PluginLoader {
@@ -59,6 +77,13 @@ public:
     
     // Get all plugin IDs
     std::vector<std::string> get_all_plugin_ids() const;
+    
+    // Get transformation function for a plugin (returns nullptr if not available)
+    PluginTransformFunc get_transform_function(const std::string& plugin_id);
+    
+    // Get lifecycle functions
+    PluginOnLoadFunc get_on_load_function(const std::string& plugin_id);
+    PluginSaveStateFunc get_save_state_function(const std::string& plugin_id);
 
 private:
     std::unordered_map<std::string, std::shared_ptr<PluginInfo>> plugins_;

@@ -29,10 +29,15 @@ bool PluginLoader::load_manifest(const std::string& manifest_path,
     std::string content((std::istreambuf_iterator<char>(file)),
                        std::istreambuf_iterator<char>());
     
-    // Extract plugin name
-    size_t name_pos = content.find("\"name\":");
+    // Extract plugin name (try "plugin_name" first, then fall back to "name")
+    size_t name_pos = content.find("\"plugin_name\":");
+    size_t search_offset = 14; // length of "plugin_name":
+    if (name_pos == std::string::npos) {
+        name_pos = content.find("\"name\":");
+        search_offset = 7; // length of "name":
+    }
     if (name_pos != std::string::npos) {
-        size_t quote1 = content.find("\"", name_pos + 7);
+        size_t quote1 = content.find("\"", name_pos + search_offset);
         size_t quote2 = content.find("\"", quote1 + 1);
         if (quote1 != std::string::npos && quote2 != std::string::npos) {
             plugin->name = content.substr(quote1 + 1, quote2 - quote1 - 1);
@@ -121,7 +126,9 @@ bool PluginLoader::load_manifest(const std::string& manifest_path,
         pos = obj_end + 1;
     }
     
-    return !plugin->manifest_commands.empty();
+    // Manifest is valid as long as it has the commands array (even if empty)
+    // Plugins can provide just transformation hooks without commands
+    return true;
 }
 
 bool PluginLoader::load_plugin(const std::string& plugin_id,
@@ -179,16 +186,60 @@ bool PluginLoader::load_plugin(const std::string& plugin_id,
         std::cout << "Loaded command: " << manifest_cmd.name << std::endl;
     }
     
-    if (plugin->commands.empty()) {
-        std::cerr << "No commands loaded from plugin" << std::endl;
+    // Load optional extension functions
+    
+    // 1. Message transformation hook
+    dlerror();  // Clear errors
+    plugin->transform_message = (PluginTransformFunc)dlsym(handle, "transform_message");
+    if (dlerror() == nullptr && plugin->transform_message != nullptr) {
+        std::cout << "  ✓ Loaded transform_message hook" << std::endl;
+        plugin->has_transform = true;
+    } else {
+        plugin->transform_message = nullptr;
+        plugin->has_transform = false;
+    }
+    
+    // 2. Lifecycle callbacks
+    dlerror();
+    plugin->on_load = (PluginOnLoadFunc)dlsym(handle, "on_load");
+    if (dlerror() != nullptr) {
+        plugin->on_load = nullptr;
+    } else if (plugin->on_load != nullptr) {
+        std::cout << "  ✓ Loaded on_load callback" << std::endl;
+    }
+    
+    dlerror();
+    plugin->on_unload = (PluginOnUnloadFunc)dlsym(handle, "on_unload");
+    if (dlerror() != nullptr) {
+        plugin->on_unload = nullptr;
+    }
+    
+    dlerror();
+    plugin->save_state = (PluginSaveStateFunc)dlsym(handle, "save_state");
+    if (dlerror() != nullptr) {
+        plugin->save_state = nullptr;
+    }
+    
+    // Validate that plugin provides at least some functionality
+    if (plugin->commands.empty() && !plugin->has_transform) {
+        std::cerr << "Plugin provides no commands or extension hooks" << std::endl;
         dlclose(handle);
-        Logger::getInstance().logPluginLoad(plugin_id, false, "No commands loaded");
+        Logger::getInstance().logPluginLoad(plugin_id, false, "No functionality provided");
         return false;
     }
     
     plugins_[plugin_id] = plugin;
-    std::cout << "Plugin loaded: " << plugin_id 
-             << " (" << plugin->commands.size() << " commands)" << std::endl;
+    
+    // Build informative load message
+    std::stringstream load_msg;
+    load_msg << "Plugin loaded: " << plugin_id;
+    if (!plugin->commands.empty()) {
+        load_msg << " (" << plugin->commands.size() << " commands)";
+    }
+    if (plugin->has_transform) {
+        load_msg << " [transform]";
+    }
+    std::cout << load_msg.str() << std::endl;
     
     Logger::getInstance().logPluginLoad(plugin_id, true);
     
@@ -267,4 +318,19 @@ std::vector<std::string> PluginLoader::list_plugins() const {
 
 std::vector<std::string> PluginLoader::get_all_plugin_ids() const {
     return list_plugins();
+}
+
+PluginTransformFunc PluginLoader::get_transform_function(const std::string& plugin_id) {
+    auto plugin = get_plugin(plugin_id);
+    return plugin ? plugin->transform_message : nullptr;
+}
+
+PluginOnLoadFunc PluginLoader::get_on_load_function(const std::string& plugin_id) {
+    auto plugin = get_plugin(plugin_id);
+    return plugin ? plugin->on_load : nullptr;
+}
+
+PluginSaveStateFunc PluginLoader::get_save_state_function(const std::string& plugin_id) {
+    auto plugin = get_plugin(plugin_id);
+    return plugin ? plugin->save_state : nullptr;
 }

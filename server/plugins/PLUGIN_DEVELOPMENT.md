@@ -3,6 +3,25 @@
 ## Overview
 The WebSocket Chat server supports dynamic plugin loading via shared libraries (.so/.dll). Plugins can add custom commands that clients invoke via WebSocket connections.
 
+## ⚠️ Important Development Workflow Note
+
+**Terminal Session Management**: When running the server in the background (`isBackground=true`), executing additional terminal commands in the same session will cause the server process to terminate. 
+
+**Best Practice**: 
+- Start the server in a dedicated terminal session
+- Use a separate terminal session for build commands, file operations, etc.
+- If you need to run commands after starting the server, you must restart the server afterward
+
+**Example**:
+```powershell
+# Terminal 1: Start and keep server running
+.\socket-server.exe --port 9000
+
+# Terminal 2: Build plugins, run tests, etc.
+cd plugins/my-plugin
+cmake .. && make
+```
+
 ## Quick Start
 
 ### 1. Create Plugin

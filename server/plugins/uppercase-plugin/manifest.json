@@ -1,0 +1,26 @@
+{
+  "manifest_version": "1.0",
+  "plugin_id": "uppercase-plugin",
+  "plugin_name": "Uppercase Transform",
+  "plugin_version": "1.0.0",
+  "description": "Transforms all messages to uppercase (controllable)",
+  "author": "WebSocket Chat Team",
+  "has_transform": true,
+  "commands": [
+    {
+      "name": "uppercase_enable",
+      "description": "Enable uppercase transformation for all messages",
+      "function": "cmd_uppercase_enable"
+    },
+    {
+      "name": "uppercase_disable",
+      "description": "Disable uppercase transformation",
+      "function": "cmd_uppercase_disable"
+    },
+    {
+      "name": "uppercase_status",
+      "description": "Check if uppercase transformation is enabled",
+      "function": "cmd_uppercase_status"
+    }
+  ]
+}
