@@ -14,6 +14,7 @@ add_executable(socket-server
     src/websocket.cpp
     src/client_registry.cpp
     src/message_router.cpp
+    src/message_history.cpp
     src/crypto_utils.cpp
     src/plugin_loader.cpp
     src/plugin_manager.cpp

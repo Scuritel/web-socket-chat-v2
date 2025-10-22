@@ -18,16 +18,26 @@ PluginLoader::~PluginLoader() {
 }
 
 bool PluginLoader::load_manifest(const std::string& manifest_path,
-                                 std::vector<std::string>& commands) {
+                                 std::shared_ptr<PluginInfo> plugin) {
     std::ifstream file(manifest_path);
     if (!file.is_open()) {
         std::cerr << "Failed to open manifest: " << manifest_path << std::endl;
         return false;
     }
     
-    // Simple JSON parsing to extract command names
+    // Simple JSON parsing to extract command names and descriptions
     std::string content((std::istreambuf_iterator<char>(file)),
                        std::istreambuf_iterator<char>());
+    
+    // Extract plugin name
+    size_t name_pos = content.find("\"name\":");
+    if (name_pos != std::string::npos) {
+        size_t quote1 = content.find("\"", name_pos + 7);
+        size_t quote2 = content.find("\"", quote1 + 1);
+        if (quote1 != std::string::npos && quote2 != std::string::npos) {
+            plugin->name = content.substr(quote1 + 1, quote2 - quote1 - 1);
+        }
+    }
     
     // Look for "commands" array
     size_t commands_pos = content.find("\"commands\"");
@@ -64,29 +74,54 @@ bool PluginLoader::load_manifest(const std::string& manifest_path,
     
     std::string commands_section = content.substr(bracket + 1, end_bracket - bracket - 1);
     
-    // Parse each command object for "name" field
-    // Use "name": pattern to avoid matching "plugin_name", "command_name", etc.
+    // Parse each command object
     size_t pos = 0;
-    while ((pos = commands_section.find("\"name\":", pos)) != std::string::npos) {
-        size_t colon = pos + 7;  // Position after "name":
-        // Skip whitespace
-        while (colon < commands_section.length() && 
-               (commands_section[colon] == ' ' || commands_section[colon] == '\t')) {
-            colon++;
-        }
-        size_t quote1 = commands_section.find("\"", colon);
-        size_t quote2 = commands_section.find("\"", quote1 + 1);
+    while ((pos = commands_section.find("{", pos)) != std::string::npos) {
+        size_t obj_end = commands_section.find("}", pos);
+        if (obj_end == std::string::npos) break;
         
-        if (quote1 != std::string::npos && quote2 != std::string::npos) {
-            std::string cmd_name = commands_section.substr(quote1 + 1, quote2 - quote1 - 1);
-            commands.push_back(cmd_name);
-            pos = quote2 + 1;
-        } else {
-            break;
+        std::string obj = commands_section.substr(pos, obj_end - pos + 1);
+        
+        ManifestCommand cmd;
+        
+        // Extract name
+        size_t name_start = obj.find("\"name\":");
+        if (name_start != std::string::npos) {
+            size_t q1 = obj.find("\"", name_start + 7);
+            size_t q2 = obj.find("\"", q1 + 1);
+            if (q1 != std::string::npos && q2 != std::string::npos) {
+                cmd.name = obj.substr(q1 + 1, q2 - q1 - 1);
+            }
         }
+        
+        // Extract description
+        size_t desc_start = obj.find("\"description\":");
+        if (desc_start != std::string::npos) {
+            size_t q1 = obj.find("\"", desc_start + 14);
+            size_t q2 = obj.find("\"", q1 + 1);
+            if (q1 != std::string::npos && q2 != std::string::npos) {
+                cmd.description = obj.substr(q1 + 1, q2 - q1 - 1);
+            }
+        }
+        
+        // Extract function
+        size_t func_start = obj.find("\"function\":");
+        if (func_start != std::string::npos) {
+            size_t q1 = obj.find("\"", func_start + 11);
+            size_t q2 = obj.find("\"", q1 + 1);
+            if (q1 != std::string::npos && q2 != std::string::npos) {
+                cmd.function = obj.substr(q1 + 1, q2 - q1 - 1);
+            }
+        }
+        
+        if (!cmd.name.empty()) {
+            plugin->manifest_commands.push_back(cmd);
+        }
+        
+        pos = obj_end + 1;
     }
     
-    return !commands.empty();
+    return !plugin->manifest_commands.empty();
 }
 
 bool PluginLoader::load_plugin(const std::string& plugin_id,
@@ -98,9 +133,15 @@ bool PluginLoader::load_plugin(const std::string& plugin_id,
         return false;
     }
     
-    // Load manifest to get command list
-    std::vector<std::string> command_names;
-    if (!load_manifest(manifest_path, command_names)) {
+    // Create plugin info
+    auto plugin = std::make_shared<PluginInfo>();
+    plugin->plugin_id = plugin_id;
+    plugin->plugin_name = plugin_id;
+    plugin->version = "1.0.0";
+    plugin->handle = nullptr;  // Will be set after loading manifest
+    
+    // Load manifest to get command list and metadata
+    if (!load_manifest(manifest_path, plugin)) {
         std::cerr << "Failed to load manifest: " << manifest_path << std::endl;
         return false;
     }
@@ -112,17 +153,14 @@ bool PluginLoader::load_plugin(const std::string& plugin_id,
         return false;
     }
     
-    // Create plugin info
-    auto plugin = std::make_shared<PluginInfo>();
-    plugin->plugin_id = plugin_id;
-    plugin->plugin_name = plugin_id;  // Could parse from manifest
-    plugin->version = "1.0.0";         // Could parse from manifest
     plugin->handle = handle;
     
-    // Load command functions
-    for (const auto& cmd_name : command_names) {
-        // Convention: function name is "cmd_<command_name>"
-        std::string func_name = "cmd_" + cmd_name;
+    // Load command functions based on manifest
+    for (const auto& manifest_cmd : plugin->manifest_commands) {
+        // Use function name from manifest, or fallback to "cmd_<name>"
+        std::string func_name = manifest_cmd.function.empty() ? 
+                               ("cmd_" + manifest_cmd.name) : 
+                               manifest_cmd.function;
         
         // Clear any existing errors
         dlerror();
@@ -137,8 +175,8 @@ bool PluginLoader::load_plugin(const std::string& plugin_id,
             continue;
         }
         
-        plugin->commands[cmd_name] = func;
-        std::cout << "Loaded command: " << cmd_name << std::endl;
+        plugin->commands[manifest_cmd.name] = func;
+        std::cout << "Loaded command: " << manifest_cmd.name << std::endl;
     }
     
     if (plugin->commands.empty()) {
@@ -225,4 +263,8 @@ std::vector<std::string> PluginLoader::list_plugins() const {
     }
     
     return result;
+}
+
+std::vector<std::string> PluginLoader::get_all_plugin_ids() const {
+    return list_plugins();
 }

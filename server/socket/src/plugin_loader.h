@@ -12,13 +12,22 @@
 // Takes JSON context and returns JSON result
 typedef std::string (*PluginCommandFunc)(const std::string& context);
 
+// Manifest command info
+struct ManifestCommand {
+    std::string name;
+    std::string description;
+    std::string function;
+};
+
 // Plugin info structure
 struct PluginInfo {
     std::string plugin_id;
     std::string plugin_name;
+    std::string name;  // Display name from manifest
     std::string version;
     void* handle;  // dlopen handle
     std::unordered_map<std::string, PluginCommandFunc> commands;
+    std::vector<ManifestCommand> manifest_commands;  // Command metadata
 };
 
 class PluginLoader {
@@ -47,13 +56,16 @@ public:
     
     // List all loaded plugins
     std::vector<std::string> list_plugins() const;
+    
+    // Get all plugin IDs
+    std::vector<std::string> get_all_plugin_ids() const;
 
 private:
     std::unordered_map<std::string, std::shared_ptr<PluginInfo>> plugins_;
     
     // Load manifest JSON
     bool load_manifest(const std::string& manifest_path,
-                      std::vector<std::string>& commands);
+                      std::shared_ptr<PluginInfo> plugin);
 };
 
 #endif // PLUGIN_LOADER_H

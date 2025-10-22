@@ -2,6 +2,7 @@
 #include "websocket.h"
 #include "client_registry.h"
 #include "message_router.h"
+#include "message_history.h"
 #include "plugin_loader.h"
 #include "plugin_manager.h"
 #include "kill_switch.h"
@@ -68,10 +69,11 @@ int main(int argc, char* argv[]) {
     
     std::cout << "Server listening on port " << port << std::endl;
     
-    // Initialize client registry, plugin loader, and router
+    // Initialize client registry, message history, plugin loader, and router
     auto registry = std::make_shared<ClientRegistry>();
+    auto message_history = std::make_shared<MessageHistory>(1000);  // Keep last 1000 messages
     auto plugin_loader = std::make_shared<PluginLoader>();
-    MessageRouter router(registry, plugin_loader);
+    MessageRouter router(registry, plugin_loader, message_history);
     
     // Initialize plugin manager and start monitoring for enable/disable changes
     std::string plugins_path = "../../plugins";

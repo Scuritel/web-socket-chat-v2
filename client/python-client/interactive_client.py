@@ -207,18 +207,41 @@ class InteractiveClient:
         command = {"command": "help"}
         response = await self.send_command(command)
 
-        if response.get("commands"):
-            print("\n📋 Available server commands:")
-            for cmd in response["commands"]:
-                print(f"  • {cmd}")
+        # Display core commands
+        if response.get("core_commands"):
+            print("\n📋 Core Server Commands:")
+            for cmd in response["core_commands"]:
+                name = cmd.get("name", "")
+                desc = cmd.get("description", "")
+                print(f"  • {name:20} - {desc}")
 
-        # Load plugin commands for shortcuts
-        await self.load_plugin_commands()
+        # Display plugin commands from server
+        if response.get("plugins"):
+            print("\n🔌 Plugin Commands:")
+            for plugin in response["plugins"]:
+                plugin_id = plugin.get("id", "")
+                plugin_name = plugin.get("name", plugin_id)
+                commands = plugin.get("commands", [])
 
-        if self.plugin_commands:
-            print("\n🔌 Available plugin commands:")
-            for cmd_name, (plugin_id, _) in self.plugin_commands.items():
-                print(f"  • /{cmd_name} - from {plugin_id}")
+                if commands:
+                    print(f"\n  {plugin_name} ({plugin_id}):")
+                    for cmd in commands:
+                        cmd_name = cmd.get("name", "")
+                        cmd_desc = cmd.get("description", "No description")
+                        print(f"    /{cmd_name:18} - {cmd_desc}")
+
+                        # Build shortcuts map
+                        if cmd_name:
+                            self.plugin_commands[cmd_name] = (plugin_id, cmd_name)
+
+        # Fallback: Load plugin commands from management API if server didn't provide them
+        if not response.get("plugins"):
+            await self.load_plugin_commands()
+
+            if self.plugin_commands:
+                print("\n🔌 Available plugin commands:")
+                for cmd_name, (plugin_id, _) in self.plugin_commands.items():
+                    print(f"  • /{cmd_name} - from {plugin_id}")
 
         self.print_client_help()
 

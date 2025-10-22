@@ -1,0 +1,33 @@
+{
+  "id": "stats-plugin",
+  "name": "Statistics Plugin",
+  "version": "1.0.0",
+  "description": "Provides statistics about users and messages",
+  "commands": [
+    {
+      "name": "stats",
+      "function": "cmd_stats",
+      "description": "Get server statistics"
+    },
+    {
+      "name": "user_count",
+      "function": "cmd_user_count",
+      "description": "Count of connected users"
+    },
+    {
+      "name": "last_message",
+      "function": "cmd_last_message",
+      "description": "Get the last message sent"
+    },
+    {
+      "name": "user_info",
+      "function": "cmd_user_info",
+      "description": "Get information about yourself"
+    },
+    {
+      "name": "message_count",
+      "function": "cmd_message_count",
+      "description": "Get total message count"
+    }
+  ]
+}

@@ -42,8 +42,9 @@ static std::string json_get_string(const std::string& json, const std::string& k
 }
 
 MessageRouter::MessageRouter(std::shared_ptr<ClientRegistry> registry,
-                           std::shared_ptr<PluginLoader> plugin_loader)
-    : registry_(registry), plugin_loader_(plugin_loader) {}
+                           std::shared_ptr<PluginLoader> plugin_loader,
+                           std::shared_ptr<MessageHistory> message_history)
+    : registry_(registry), plugin_loader_(plugin_loader), message_history_(message_history) {}
 
 std::string MessageRouter::route_message(int sender_fd, const std::string& message_json) {
     // Parse command from JSON
@@ -104,6 +105,11 @@ std::string MessageRouter::handle_broadcast(int sender_fd, const std::string& co
         return "{\"status\":\"error\",\"error\":\"Not registered\"}";
     }
     
+    // Record message in history
+    if (message_history_) {
+        message_history_->add_message(sender->client_id, sender->display_name, content, "broadcast");
+    }
+    
     // Create broadcast message
     std::ostringstream broadcast_msg;
     broadcast_msg << "{\"type\":\"broadcast\","
@@ -140,6 +146,11 @@ std::string MessageRouter::handle_direct_message(int sender_fd, const std::strin
         return "{\"status\":\"error\",\"error\":\"Target client not found\"}";
     }
     
+    // Record message in history
+    if (message_history_) {
+        message_history_->add_message(sender->client_id, sender->display_name, content, "direct", target_id);
+    }
+    
     // Create direct message
     std::ostringstream dm;
     dm << "{\"type\":\"direct_message\","
@@ -154,9 +165,58 @@ std::string MessageRouter::handle_direct_message(int sender_fd, const std::strin
 }
 
 std::string MessageRouter::handle_help() {
-    return "{\"status\":\"ok\",\"commands\":["
-           "\"register\",\"broadcast\",\"direct_message\",\"help\",\"plugin_command\""
-           "]}";
+    std::ostringstream response;
+    response << "{\"status\":\"ok\",";
+    response << "\"core_commands\":[";
+    response << "{\"name\":\"register\",\"description\":\"Register with the server\"},";
+    response << "{\"name\":\"broadcast\",\"description\":\"Send message to all users\"},";
+    response << "{\"name\":\"direct_message\",\"description\":\"Send private message\"},";
+    response << "{\"name\":\"help\",\"description\":\"Show all available commands\"}";
+    response << "],";
+    
+    // Add plugin commands
+    response << "\"plugins\":[";
+    
+    if (plugin_loader_) {
+        auto plugin_ids = plugin_loader_->get_all_plugin_ids();
+        bool first_plugin = true;
+        
+        for (const auto& plugin_id : plugin_ids) {
+            auto plugin = plugin_loader_->get_plugin(plugin_id);
+            if (!plugin) continue;
+            
+            if (!first_plugin) response << ",";
+            
+            response << "{\"id\":\"" << plugin_id << "\",";
+            response << "\"name\":\"" << plugin->name << "\",";
+            response << "\"commands\":[";
+            
+            bool first_cmd = true;
+            for (const auto& cmd_pair : plugin->commands) {
+                if (!first_cmd) response << ",";
+                
+                response << "{\"name\":\"" << cmd_pair.first << "\",";
+                
+                // Find command description from manifest
+                std::string desc = "";
+                for (const auto& manifest_cmd : plugin->manifest_commands) {
+                    if (manifest_cmd.name == cmd_pair.first) {
+                        desc = manifest_cmd.description;
+                        break;
+                    }
+                }
+                
+                response << "\"description\":\"" << desc << "\"}";
+                first_cmd = false;
+            }
+            
+            response << "]}";
+            first_plugin = false;
+        }
+    }
+    
+    response << "]}";
+    return response.str();
 }
 
 std::string MessageRouter::handle_plugin_command(int sender_fd, const std::string& plugin_id,
@@ -182,9 +242,12 @@ std::string MessageRouter::handle_plugin_command(int sender_fd, const std::strin
         return error.str();
     }
     
+    // Build rich context for plugin
+    std::string context = build_plugin_context(sender_fd, params);
+    
     // Execute plugin command with timeout wrapper
     try {
-        std::string result = plugin_loader_->execute_command(plugin_id, command, params);
+        std::string result = plugin_loader_->execute_command(plugin_id, command, context);
         return result;
     } catch (const std::exception& e) {
         std::ostringstream error;
@@ -192,6 +255,78 @@ std::string MessageRouter::handle_plugin_command(int sender_fd, const std::strin
               << e.what() << "\"}";
         return error.str();
     }
+}
+
+std::string MessageRouter::build_plugin_context(int sender_fd, const std::string& params) {
+    std::ostringstream context;
+    context << "{";
+    
+    // Add sender information
+    auto sender = registry_->get_client(sender_fd);
+    if (sender && sender->registered) {
+        context << "\"sender\":{";
+        context << "\"client_id\":\"" << sender->client_id << "\",";
+        context << "\"display_name\":\"" << sender->display_name << "\",";
+        context << "\"socket_fd\":" << sender->socket_fd;
+        context << "},";
+    } else {
+        context << "\"sender\":null,";
+    }
+    
+    // Add connected users list
+    context << "\"users\":[";
+    auto clients = registry_->get_all_clients();
+    bool first_user = true;
+    for (const auto& client : clients) {
+        if (client->registered) {
+            if (!first_user) context << ",";
+            context << "{";
+            context << "\"client_id\":\"" << client->client_id << "\",";
+            context << "\"display_name\":\"" << client->display_name << "\"";
+            context << "}";
+            first_user = false;
+        }
+    }
+    context << "],";
+    
+    // Add message history (last 100 messages)
+    context << "\"message_history\":[";
+    if (message_history_) {
+        auto history = message_history_->get_last_messages(100);
+        bool first_msg = true;
+        for (const auto& msg : history) {
+            if (!first_msg) context << ",";
+            context << "{";
+            context << "\"message_id\":\"" << msg.message_id << "\",";
+            context << "\"sender_id\":\"" << msg.sender_id << "\",";
+            context << "\"sender_name\":\"" << msg.sender_name << "\",";
+            context << "\"content\":\"" << msg.content << "\",";
+            context << "\"type\":\"" << msg.type << "\"";
+            if (!msg.target_id.empty()) {
+                context << ",\"target_id\":\"" << msg.target_id << "\"";
+            }
+            context << "}";
+            first_msg = false;
+        }
+    }
+    context << "],";
+    
+    // Add server statistics
+    context << "\"server_stats\":{";
+    context << "\"connected_users\":" << clients.size();
+    if (message_history_) {
+        context << ",\"total_messages\":" << message_history_->get_total_count();
+        context << ",\"broadcast_messages\":" << message_history_->get_broadcast_count();
+        context << ",\"private_messages\":" << message_history_->get_private_count();
+    }
+    context << "},";
+    
+    // Add original params
+    context << "\"params\":" << params;
+    
+    context << "}";
+    
+    return context.str();
 }
 
 bool MessageRouter::send_to_client(int socket_fd, const std::string& message) {
