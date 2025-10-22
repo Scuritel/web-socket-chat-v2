@@ -1,6 +1,8 @@
 // Message Router Implementation
 #include "message_router.h"
 #include "websocket.h"
+#include "kill_switch.h"
+#include "logger.h"
 #include <sstream>
 #include <sys/socket.h>
 #include <unistd.h>
@@ -142,6 +144,13 @@ std::string MessageRouter::handle_help() {
 std::string MessageRouter::handle_plugin_command(int sender_fd, const std::string& plugin_id,
                                                 const std::string& command,
                                                 const std::string& params) {
+    // Check kill-switch first
+    if (KillSwitch::getInstance().is_disabled()) {
+        Logger::getInstance().logWarning("PLUGIN_COMMAND", 
+            "Plugin command blocked by kill-switch");
+        return "{\"status\":\"error\",\"error\":\"Plugin system is currently disabled\"}";
+    }
+    
     // Verify sender is registered
     auto sender = registry_->get_client(sender_fd);
     if (!sender) {

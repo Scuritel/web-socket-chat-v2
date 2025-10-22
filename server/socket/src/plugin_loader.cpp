@@ -1,5 +1,6 @@
 // Plugin Loader Implementation
 #include "plugin_loader.h"
+#include "logger.h"
 #include <dlfcn.h>
 #include <fstream>
 #include <sstream>
@@ -118,12 +119,15 @@ bool PluginLoader::load_plugin(const std::string& plugin_id,
     if (plugin->commands.empty()) {
         std::cerr << "No commands loaded from plugin" << std::endl;
         dlclose(handle);
+        Logger::getInstance().logPluginLoad(plugin_id, false, "No commands loaded");
         return false;
     }
     
     plugins_[plugin_id] = plugin;
     std::cout << "Plugin loaded: " << plugin_id 
              << " (" << plugin->commands.size() << " commands)" << std::endl;
+    
+    Logger::getInstance().logPluginLoad(plugin_id, true);
     
     return true;
 }
@@ -140,6 +144,8 @@ bool PluginLoader::unload_plugin(const std::string& plugin_id) {
     
     plugins_.erase(it);
     std::cout << "Plugin unloaded: " << plugin_id << std::endl;
+    
+    Logger::getInstance().logPluginUnload(plugin_id);
     
     return true;
 }
@@ -158,24 +164,29 @@ std::string PluginLoader::execute_command(const std::string& plugin_id,
                                          const std::string& context) {
     auto plugin = get_plugin(plugin_id);
     if (!plugin) {
+        Logger::getInstance().logCommandInvocation("unknown", plugin_id, command, false, "Plugin not loaded");
         return "{\"status\":\"error\",\"error\":\"Plugin not loaded\"}";
     }
     
     auto cmd_it = plugin->commands.find(command);
     if (cmd_it == plugin->commands.end()) {
+        Logger::getInstance().logCommandInvocation("unknown", plugin_id, command, false, "Command not found");
         return "{\"status\":\"error\",\"error\":\"Command not found\"}";
     }
     
     try {
         // Execute plugin command
         std::string result = cmd_it->second(context);
+        Logger::getInstance().logCommandInvocation("unknown", plugin_id, command, true);
         return result;
     } catch (const std::exception& e) {
         std::ostringstream error;
         error << "{\"status\":\"error\",\"error\":\"Plugin exception: " 
               << e.what() << "\"}";
+        Logger::getInstance().logCommandInvocation("unknown", plugin_id, command, false, e.what());
         return error.str();
     } catch (...) {
+        Logger::getInstance().logCommandInvocation("unknown", plugin_id, command, false, "Unknown exception");
         return "{\"status\":\"error\",\"error\":\"Unknown plugin exception\"}";
     }
 }

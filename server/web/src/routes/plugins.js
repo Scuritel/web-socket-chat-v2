@@ -4,6 +4,7 @@ const multer = require('multer');
 const path = require('path');
 const fs = require('fs').promises;
 const { validateManifest } = require('../plugin_validator');
+const logger = require('../logger');
 
 const router = express.Router();
 
@@ -95,6 +96,9 @@ router.post('/upload', upload.fields([
     const metadataPath = path.join(pluginDir, 'metadata.json');
     await fs.writeFile(metadataPath, JSON.stringify(metadata, null, 2));
 
+    // Log upload for audit trail
+    await logger.logUpload(pluginId, req.ip, pluginPath, manifest);
+
     res.json({
       status: 'ok',
       plugin_id: pluginId,
@@ -103,6 +107,9 @@ router.post('/upload', upload.fields([
 
   } catch (error) {
     console.error('Upload error:', error);
+    await logger.logError('PLUGIN_UPLOAD', 'Failed to upload plugin', error, {
+      uploader_ip: req.ip
+    });
     res.status(500).json({
       error: 'Upload failed',
       message: error.message
@@ -191,6 +198,9 @@ router.post('/:pluginId/enable', async (req, res) => {
     const enabledFlagPath = path.join(pluginDir, '.enabled');
     await fs.writeFile(enabledFlagPath, new Date().toISOString());
 
+    // Log enable event
+    await logger.logEnable(pluginId, req.ip);
+
     res.json({
       status: 'ok',
       message: 'Plugin enabled',
@@ -198,6 +208,10 @@ router.post('/:pluginId/enable', async (req, res) => {
     });
 
   } catch (error) {
+    await logger.logError('PLUGIN_ENABLE', 'Failed to enable plugin', error, {
+      plugin_id: req.params.pluginId,
+      operator_ip: req.ip
+    });
     res.status(500).json({
       error: 'Failed to enable plugin',
       message: error.message
@@ -226,9 +240,13 @@ router.post('/:pluginId/disable', async (req, res) => {
       await fs.unlink(enabledFlagPath);
     } catch (err) {
       // Flag file might not exist, that's okay
+      if (err.code !== 'ENOENT') {
+        console.error('Failed to remove .enabled flag:', err);
+      }
     }
 
-    // TODO: Notify C++ server to unload plugin
+    // Log disable event
+    await logger.logDisable(pluginId, req.ip);
 
     res.json({
       status: 'ok',
@@ -237,6 +255,10 @@ router.post('/:pluginId/disable', async (req, res) => {
     });
 
   } catch (error) {
+    await logger.logError('PLUGIN_DISABLE', 'Failed to disable plugin', error, {
+      plugin_id: req.params.pluginId,
+      operator_ip: req.ip
+    });
     res.status(500).json({
       error: 'Failed to disable plugin',
       message: error.message
@@ -264,6 +286,9 @@ router.delete('/:pluginId', async (req, res) => {
     // Remove plugin directory
     await fs.rm(pluginDir, { recursive: true, force: true });
 
+    // Log removal event
+    await logger.logRemove(pluginId, req.ip);
+
     res.json({
       status: 'ok',
       message: 'Plugin removed',
@@ -271,6 +296,10 @@ router.delete('/:pluginId', async (req, res) => {
     });
 
   } catch (error) {
+    await logger.logError('PLUGIN_REMOVE', 'Failed to remove plugin', error, {
+      plugin_id: req.params.pluginId,
+      operator_ip: req.ip
+    });
     res.status(500).json({
       error: 'Failed to remove plugin',
       message: error.message

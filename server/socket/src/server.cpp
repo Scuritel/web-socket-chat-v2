@@ -4,8 +4,11 @@
 #include "message_router.h"
 #include "plugin_loader.h"
 #include "plugin_manager.h"
+#include "kill_switch.h"
+#include "logger.h"
 #include <iostream>
 #include <cstring>
+#include <chrono>
 #include <sys/socket.h>
 #include <netinet/in.h>
 #include <unistd.h>
@@ -76,6 +79,10 @@ int main(int argc, char* argv[]) {
     plugin_manager->start_monitoring();
     std::cout << "Plugin manager started (monitoring " << libraries_path << ")" << std::endl;
     
+    // Initialize kill-switch monitoring
+    KillSwitch::getInstance().refresh();
+    std::cout << "Kill-switch initialized" << std::endl;
+    
     // Poll-based event loop
     std::vector<struct pollfd> poll_fds;
     poll_fds.push_back({server_fd, POLLIN, 0});
@@ -83,12 +90,29 @@ int main(int argc, char* argv[]) {
     std::unordered_map<int, std::vector<uint8_t>> client_buffers;
     std::unordered_map<int, bool> handshake_done;
     
+    // Time tracking for periodic tasks (kill-switch refresh)
+    auto last_refresh = std::chrono::steady_clock::now();
+    
     while (true) {
-        int poll_count = poll(poll_fds.data(), poll_fds.size(), -1);
+        // Use timeout for poll to enable periodic tasks
+        int poll_count = poll(poll_fds.data(), poll_fds.size(), 2000); // 2 second timeout
+        
+        // Periodic kill-switch refresh (every 5 seconds)
+        auto now = std::chrono::steady_clock::now();
+        auto elapsed = std::chrono::duration_cast<std::chrono::seconds>(now - last_refresh).count();
+        if (elapsed >= 5) {
+            KillSwitch::getInstance().refresh();
+            last_refresh = now;
+        }
         
         if (poll_count < 0) {
             std::cerr << "Poll error" << std::endl;
             break;
+        }
+        
+        if (poll_count == 0) {
+            // Timeout - continue loop for periodic tasks
+            continue;
         }
         
         // Check for new connections

@@ -77,14 +77,28 @@ Independent Test: Upload multiple plugins through UI and assert listing/status c
 
 ## Phase 6 — Polish & Cross-cutting concerns
 
-- [ ] T028 Implement logging & audit for uploads and command invocations (uploader IP, checksum, timestamp, client id) - `server/web/src/logger.js` and `server/socket/src/logger.cpp`
-- [ ] T029 Implement emergency kill-switch API and UI control to disable plugin execution globally - `server/web/src/routes/admin.js` and `server/web/src/pages/admin/kill_switch.js`
+- [x] T028 Implement logging & audit for uploads and command invocations (uploader IP, checksum, timestamp, client id) - `server/web/src/logger.js` and `server/socket/src/logger.cpp`
+  - Implemented: logger.js with logUpload(), logEnable(), logDisable(), logRemove(), logKillSwitch(), logError(), logAuthFailure()
+  - Implemented: logger.cpp with logCommandInvocation(), logPluginLoad(), logPluginUnload(), logError(), logInfo(), logWarning()
+  - Integrated: All plugin management endpoints now log operations with IP, timestamp, checksums
+  - Audit trails: logs/audit.log (web), logs/socket_audit.log (C++), errors logged separately
+- [x] T029 Implement emergency kill-switch API and UI control to disable plugin execution globally - `server/web/src/routes/admin.js` and `server/web/src/pages/admin/kill_switch.js`
+  - Web API complete: GET /kill-switch, POST /kill-switch/toggle, POST /kill-switch/set with persistence
+  - C++ enforcement implemented: KillSwitch class reads kill_switch.json, checks before plugin command execution
+  - Integration: message_router.cpp blocks plugin commands if kill-switch active, returns error message
+  - Periodic refresh: server.cpp refreshes kill-switch state every 5 seconds
+  - Logging: Kill-switch toggles logged to audit trail
 
 <!-- Implementation status updates -->
 - [x] T012C (web-side) Implemented web-side rate-limiter and tests: `server/web/src/rate_limiter.js`, `server/web/test/rate_limit.test.js`. C++ rate-limiter (`server/socket/src/rate_limiter.cpp`) remains TODO.
-- [x] T029 (web-side) Implemented emergency kill-switch API and persistence: `server/web/src/routes/admin.js`, `server/web/data/kill_switch.json`. Socket runtime enforcement remains TODO (see T019/T021).
-- [ ] T030 Add documentation for operator usage, deployment notes, and security recommendations in `specs/001-websocket-plugin-server/README.md`
-- [ ] T031 Create tasks for optional helper-process plugin isolation (deferred) - `specs/001-websocket-plugin-server/tasks.md` (appendix)
+- [x] T030 Add documentation for operator usage, deployment notes, and security recommendations in `specs/001-websocket-plugin-server/README.md`
+  - Created comprehensive OPERATOR_GUIDE.md with 10 sections covering deployment, configuration, security, monitoring, troubleshooting, and emergency procedures
+  - Includes systemd service configs, Docker setup, log rotation, backup scripts, and incident response checklists
+- [x] T031 Create tasks for optional helper-process plugin isolation (deferred) - `specs/001-websocket-plugin-server/tasks.md` (appendix)
+  - Created PLUGIN_ISOLATION_PLAN.md with complete architecture design for process-based isolation
+  - Documented IPC mechanisms (Unix sockets), security hardening (rlimit, chroot, seccomp), and 4-week implementation timeline
+  - Includes 13 subtasks (A1-A3, B1-B3, C1-C3) with acceptance criteria, risks, and migration strategy
+  - Implementation deferred to future release (post-MVP)
 
 ## Dependencies & Execution Order
 

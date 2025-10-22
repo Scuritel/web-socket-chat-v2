@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const fs = require('fs');
 const path = require('path');
+const logger = require('../logger');
 
 // Resolve repo root and data file path
 const repoRoot = path.resolve(__dirname, '..', '..', '..', '..');
@@ -41,17 +42,19 @@ router.get('/kill-switch', (req, res) => {
   res.json({ disabled: killSwitch });
 });
 
-router.post('/kill-switch/toggle', (req, res) => {
+router.post('/kill-switch/toggle', async (req, res) => {
   killSwitch = !killSwitch;
   persistState();
+  await logger.logKillSwitch(killSwitch, req.ip);
   res.json({ disabled: killSwitch });
 });
 
-router.post('/kill-switch/set', (req, res) => {
+router.post('/kill-switch/set', async (req, res) => {
   const { disabled } = req.body;
   if (typeof disabled !== 'boolean') return res.status(400).json({ error: 'disabled must be boolean' });
   killSwitch = disabled;
   persistState();
+  await logger.logKillSwitch(killSwitch, req.ip);
   res.json({ disabled: killSwitch });
 });
 
