@@ -217,8 +217,8 @@ python interactive_client.py
 1. Navigate to the management UI
 2. Click "Upload Plugin"
 3. Select the example plugin:
-   - Binary: `server/libraries/examples/echo-plugin/build/cygecho-plugin.dll` (or `.so` on Linux)
-   - Manifest: `server/libraries/examples/echo-plugin/manifest.json`
+   - Binary: `server/plugins/examples/echo-plugin/plugin.so` (or `add-plugin/plugin.so`)
+   - Manifest: `server/plugins/examples/echo-plugin/manifest.json`
 4. Click "Upload"
 
 ### Enable and Test a Plugin
@@ -333,7 +333,7 @@ extern "C" const char* cmd_greet(const char* context) {
 g++ -shared -fPIC -o my_plugin.so my_plugin.cpp
 ```
 
-See `server/libraries/examples/echo-plugin/` for a complete example.
+See `server/plugins/examples/echo-plugin/` for a complete example.
 
 ---
 
@@ -519,9 +519,9 @@ All logs use JSON Lines format for easy parsing.
 
 **Problem:** Plugin shows "uploaded" but not "enabled"
 
-**Solutions:**
+**Solution:**
 1. Wait 2 seconds for polling cycle
-2. Check `.enabled` flag exists: `ls -la server/libraries/my-plugin/.enabled`
+2. Check `.enabled` flag exists: `ls -la server/plugins/my-plugin/.enabled`
 3. Check socket server logs: `tail -f server/socket/build/logs/socket_audit.log`
 4. Verify plugin architecture matches server (x86_64)
 
@@ -633,7 +633,8 @@ This project is licensed under the MIT License - see the LICENSE file for detail
 - **Interactive Client:** `client/python-client/interactive_client.py` - REPL interface for real-time interaction
 - **CLI Client:** `client/python-client/cli.py` - Command-line tool for scripting
 - **Client Documentation:** [client/python-client/README.md](client/python-client/README.md) - Complete usage guide
-- **Echo Plugin Example:** `server/libraries/examples/echo-plugin/`
+- **Echo Plugin Example:** `server/plugins/examples/echo-plugin/`
+- **Add Plugin Example:** `server/plugins/examples/add-plugin/`
 - **API Contracts:** `specs/001-websocket-plugin-server/contracts/`
 
 ---

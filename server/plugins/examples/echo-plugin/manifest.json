@@ -1,14 +1,15 @@
 {
+  "manifest_version": "1.0",
   "plugin_id": "echo-plugin",
   "plugin_name": "Echo Plugin",
-  "version": "1.0.0",
+  "plugin_version": "1.0.0",
   "description": "Example plugin that demonstrates text manipulation commands",
   "author": "WebSocket Chat Team",
   "commands": [
     {
       "name": "echo",
       "description": "Returns the input context as-is",
-      "parameters": {
+      "input_schema": {
         "type": "object",
         "properties": {
           "message": {
@@ -17,12 +18,23 @@
           }
         },
         "required": ["message"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
       }
     },
     {
       "name": "uppercase",
       "description": "Converts message to uppercase",
-      "parameters": {
+      "input_schema": {
         "type": "object",
         "properties": {
           "message": {
@@ -31,12 +43,23 @@
           }
         },
         "required": ["message"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string"
+          },
+          "result": {
+            "type": "string"
+          }
+        }
       }
     },
     {
       "name": "reverse",
       "description": "Reverses the message",
-      "parameters": {
+      "input_schema": {
         "type": "object",
         "properties": {
           "message": {
@@ -45,6 +68,17 @@
           }
         },
         "required": ["message"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string"
+          },
+          "result": {
+            "type": "string"
+          }
+        }
       }
     }
   ]

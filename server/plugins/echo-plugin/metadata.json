@@ -1,0 +1,10 @@
+{
+  "plugin_id": "echo-plugin",
+  "plugin_name": "Echo Plugin",
+  "plugin_version": "1.0.0",
+  "uploaded_at": "2025-10-22T08:21:24.895Z",
+  "uploader_ip": "::1",
+  "status": "enabled",
+  "path": "C:\\Users\\Scuritel\\Documents\\Work\\web-socket-chat-v2\\server\\plugins\\echo-plugin",
+  "enabled_at": "2025-10-22T08:26:46.484Z"
+}

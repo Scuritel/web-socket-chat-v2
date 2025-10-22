@@ -1,20 +1,55 @@
 {
+  "manifest_version": "1.0",
+  "plugin_id": "example-plugin",
   "plugin_name": "Example Plugin",
   "plugin_version": "1.0.0",
-  "plugin_id": "example-plugin",
   "description": "A simple example plugin for the WebSocket chat server",
   "author": "Your Name",
   "commands": [
     {
       "name": "hello",
       "description": "Say hello",
-      "usage": "/plugin example-plugin hello"
+      "input_schema": {
+        "type": "object",
+        "properties": {},
+        "required": []
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      }
     },
     {
       "name": "echo",
       "description": "Echo a message",
-      "usage": "/plugin example-plugin echo <message>"
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string",
+            "description": "Message to echo back"
+          }
+        },
+        "required": ["message"]
+      },
+      "output_schema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string"
+          },
+          "result": {
+            "type": "string"
+          }
+        }
+      }
     }
-  ],
-  "min_server_version": "1.0.0"
+  ]
 }

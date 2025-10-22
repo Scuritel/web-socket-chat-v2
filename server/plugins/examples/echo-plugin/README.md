@@ -1,53 +1,77 @@
-# Echo Plugin Example
+# Echo Plugin
 
-Example plugin demonstrating the WebSocket Chat plugin interface.
+Example text manipulation plugin for WebSocket Chat server.
 
-## Commands
+## Features
 
-- `echo` - Returns the input context as-is
-- `uppercase` - Converts message to uppercase
-- `reverse` - Reverses the message
+- **echo**: Returns the input message as-is
+- **uppercase**: Converts message to uppercase
+- **reverse**: Reverses the message characters
 
-## Build
+## Building
 
+### Linux/macOS
 ```bash
-cd server/libraries/examples/echo-plugin
 mkdir -p build && cd build
 cmake ..
-make
+cmake --build .
+cp echo-plugin.so ../plugin.so
 ```
 
-This produces `libecho-plugin.so` in the plugin directory.
-
-## Upload
-
-Use the web API to upload the plugin:
-
-```bash
-curl -X POST http://localhost:3000/api/plugins/upload \
-  -F "plugin=@libecho-plugin.so" \
-  -F "manifest=@manifest.json"
+### Windows
+```powershell
+mkdir build -Force; cd build
+cmake ..
+cmake --build . --config Release
+copy Release\echo-plugin.dll ..\plugin.dll
 ```
 
-## Usage
+## Usage Examples
 
-After enabling the plugin, invoke commands via WebSocket:
-
+### Echo Command
 ```json
 {
-  "action": "plugin_command",
+  "command": "echo",
   "plugin_id": "echo-plugin",
+  "context": {
+    "message": "Hello, World!"
+  }
+}
+```
+Response: `{"status":"success","message":"Hello, World!"}`
+
+### Uppercase Command
+```json
+{
   "command": "uppercase",
-  "params": {
+  "plugin_id": "echo-plugin",
+  "context": {
     "message": "hello world"
   }
 }
 ```
+Response: `{"status":"success","result":"HELLO WORLD"}`
 
-Response:
+### Reverse Command
 ```json
 {
-  "status": "success",
+  "command": "reverse",
+  "plugin_id": "echo-plugin",
+  "context": {
+    "message": "WebSocket"
+  }
+}
+```
+Response: `{"status":"success","result":"tekcoSbeW"}`
+
+## Installation
+
+1. Build the plugin (see above)
+2. Upload via web interface:
+   - Select the compiled `plugin.dll` (Windows) or `plugin.so` (Linux/macOS)
+   - Select the `manifest.json` file
+3. Enable the plugin through the web interface
+
   "result": "HELLO WORLD"
 }
 ```

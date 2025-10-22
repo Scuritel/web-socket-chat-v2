@@ -12,4 +12,19 @@ add_library(echo-plugin SHARED
 # Set output directory
 set_target_properties(echo-plugin PROPERTIES
     LIBRARY_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+    RUNTIME_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
 )
+
+# Platform-specific settings
+if(WIN32)
+    set_target_properties(echo-plugin PROPERTIES
+        PREFIX ""
+        SUFFIX ".dll"
+    )
+else()
+    set_target_properties(echo-plugin PROPERTIES
+        PREFIX ""
+        SUFFIX ".so"
+    )
+endif()
+

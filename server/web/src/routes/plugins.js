@@ -139,12 +139,35 @@ router.get('/', async (req, res) => {
     for (const entry of entries) {
       if (entry.isDirectory() && entry.name !== 'examples' && entry.name !== 'uploads') {
         const metadataPath = path.join(pluginsDir, entry.name, 'metadata.json');
+        const manifestPath = path.join(pluginsDir, entry.name, 'manifest.json');
+        const enabledPath = path.join(pluginsDir, entry.name, '.enabled');
         
         try {
-          const metadata = await fs.readFile(metadataPath, 'utf-8');
-          plugins.push(JSON.parse(metadata));
-        } catch {
-          // Skip if metadata doesn't exist
+          const metadata = JSON.parse(await fs.readFile(metadataPath, 'utf-8'));
+          const manifest = JSON.parse(await fs.readFile(manifestPath, 'utf-8'));
+          
+          // Check if enabled
+          let isEnabled = false;
+          try {
+            await fs.access(enabledPath);
+            isEnabled = true;
+          } catch {
+            // .enabled file doesn't exist
+          }
+          
+          // Transform to frontend format
+          plugins.push({
+            id: metadata.plugin_id,
+            name: manifest.plugin_name,
+            enabled: isEnabled,
+            commands: (manifest.commands || []).map(cmd => cmd.name),
+            version: manifest.plugin_version,
+            description: manifest.description,
+            uploaded_at: metadata.uploaded_at
+          });
+        } catch (error) {
+          // Skip if metadata or manifest doesn't exist
+          console.error(`Failed to load plugin ${entry.name}:`, error.message);
         }
       }
     }
