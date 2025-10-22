@@ -12,7 +12,7 @@
 class PluginManager {
 public:
     PluginManager(std::shared_ptr<PluginLoader> loader, 
-                 const std::string& libraries_path);
+                 const std::string& plugins_path);
     ~PluginManager();
     
     // Start background monitoring thread
@@ -26,14 +26,14 @@ public:
     
 private:
     std::shared_ptr<PluginLoader> loader_;
-    std::string libraries_path_;
+    std::string plugins_path_;
     std::atomic<bool> running_;
     std::unique_ptr<std::thread> monitor_thread_;
     
     // Check if plugin should be enabled based on .enabled flag
     bool should_be_enabled(const std::string& plugin_id);
     
-    // Scan libraries directory for plugins
+    // Scan plugins directory for plugins
     void scan_plugins();
 };
 

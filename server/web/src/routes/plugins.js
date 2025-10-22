@@ -11,7 +11,7 @@ const router = express.Router();
 // Configure multer for plugin uploads
 const storage = multer.diskStorage({
   destination: async (req, file, cb) => {
-    const uploadDir = path.join(__dirname, '../../../libraries/uploads');
+    const uploadDir = path.join(__dirname, '../../../plugins/uploads');
     await fs.mkdir(uploadDir, { recursive: true });
     cb(null, uploadDir);
   },
@@ -23,11 +23,13 @@ const storage = multer.diskStorage({
 const upload = multer({
   storage: storage,
   fileFilter: (req, file, cb) => {
-    // Accept .so files and manifest.json
-    if (file.originalname.endsWith('.so') || file.originalname === 'manifest.json') {
+    // Accept .so files (Linux), .dll files (Windows), and manifest.json
+    if (file.originalname.endsWith('.so') || 
+        file.originalname.endsWith('.dll') || 
+        file.originalname === 'manifest.json') {
       cb(null, true);
     } else {
-      cb(new Error('Only .so and manifest.json files allowed'));
+      cb(new Error('Only .so, .dll, and manifest.json files allowed'));
     }
   },
   limits: {
@@ -35,7 +37,7 @@ const upload = multer({
   }
 });
 
-// Upload plugin (.so + manifest.json)
+// Upload plugin (.so/.dll + manifest.json)
 router.post('/upload', upload.fields([
   { name: 'plugin', maxCount: 1 },
   { name: 'manifest', maxCount: 1 }
@@ -43,7 +45,7 @@ router.post('/upload', upload.fields([
   try {
     if (!req.files || !req.files.plugin || !req.files.manifest) {
       return res.status(400).json({
-        error: 'Both plugin (.so) and manifest.json required'
+        error: 'Both plugin (.so/.dll) and manifest.json required'
       });
     }
 
@@ -72,11 +74,14 @@ router.post('/upload', upload.fields([
                       .replace(/[^a-z0-9-]/g, '-');
 
     // Create plugin directory
-    const pluginDir = path.join(__dirname, '../../../libraries', pluginId);
+    const pluginDir = path.join(__dirname, '../../../plugins', pluginId);
     await fs.mkdir(pluginDir, { recursive: true });
 
+    // Determine plugin extension (.so or .dll)
+    const pluginExt = pluginFile.originalname.endsWith('.dll') ? '.dll' : '.so';
+    
     // Move files to plugin directory
-    const pluginPath = path.join(pluginDir, 'plugin.so');
+    const pluginPath = path.join(pluginDir, `plugin${pluginExt}`);
     const manifestPath = path.join(pluginDir, 'manifest.json');
 
     await fs.rename(pluginFile.path, pluginPath);
@@ -120,20 +125,20 @@ router.post('/upload', upload.fields([
 // List all plugins
 router.get('/', async (req, res) => {
   try {
-    const librariesDir = path.join(__dirname, '../../../libraries');
+    const pluginsDir = path.join(__dirname, '../../../plugins');
     
     try {
-      await fs.access(librariesDir);
+      await fs.access(pluginsDir);
     } catch {
       return res.json({ plugins: [] });
     }
 
-    const entries = await fs.readdir(librariesDir, { withFileTypes: true });
+    const entries = await fs.readdir(pluginsDir, { withFileTypes: true });
     const plugins = [];
 
     for (const entry of entries) {
       if (entry.isDirectory() && entry.name !== 'examples' && entry.name !== 'uploads') {
-        const metadataPath = path.join(librariesDir, entry.name, 'metadata.json');
+        const metadataPath = path.join(pluginsDir, entry.name, 'metadata.json');
         
         try {
           const metadata = await fs.readFile(metadataPath, 'utf-8');
@@ -159,7 +164,7 @@ router.get('/', async (req, res) => {
 router.get('/:pluginId', async (req, res) => {
   try {
     const { pluginId } = req.params;
-    const pluginDir = path.join(__dirname, '../../../libraries', pluginId);
+    const pluginDir = path.join(__dirname, '../../../plugins', pluginId);
     const metadataPath = path.join(pluginDir, 'metadata.json');
 
     const metadata = await fs.readFile(metadataPath, 'utf-8');
@@ -183,7 +188,7 @@ router.get('/:pluginId', async (req, res) => {
 router.post('/:pluginId/enable', async (req, res) => {
   try {
     const { pluginId } = req.params;
-    const pluginDir = path.join(__dirname, '../../../libraries', pluginId);
+    const pluginDir = path.join(__dirname, '../../../plugins', pluginId);
     const metadataPath = path.join(pluginDir, 'metadata.json');
 
     const metadataContent = await fs.readFile(metadataPath, 'utf-8');
@@ -223,7 +228,7 @@ router.post('/:pluginId/enable', async (req, res) => {
 router.post('/:pluginId/disable', async (req, res) => {
   try {
     const { pluginId } = req.params;
-    const pluginDir = path.join(__dirname, '../../../libraries', pluginId);
+    const pluginDir = path.join(__dirname, '../../../plugins', pluginId);
     const metadataPath = path.join(pluginDir, 'metadata.json');
 
     const metadataContent = await fs.readFile(metadataPath, 'utf-8');
@@ -270,7 +275,7 @@ router.post('/:pluginId/disable', async (req, res) => {
 router.delete('/:pluginId', async (req, res) => {
   try {
     const { pluginId } = req.params;
-    const pluginDir = path.join(__dirname, '../../../libraries', pluginId);
+    const pluginDir = path.join(__dirname, '../../../plugins', pluginId);
 
     // Check if plugin is enabled
     const metadataPath = path.join(pluginDir, 'metadata.json');

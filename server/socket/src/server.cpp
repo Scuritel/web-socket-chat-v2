@@ -74,10 +74,10 @@ int main(int argc, char* argv[]) {
     MessageRouter router(registry, plugin_loader);
     
     // Initialize plugin manager and start monitoring for enable/disable changes
-    std::string libraries_path = "../libraries";
-    auto plugin_manager = std::make_shared<PluginManager>(plugin_loader, libraries_path);
-    plugin_manager->start_monitoring();
-    std::cout << "Plugin manager started (monitoring " << libraries_path << ")" << std::endl;
+    std::string plugins_path = "../plugins";
+    auto plugin_manager = std::make_shared<PluginManager>(plugin_loader, plugins_path);
+    plugin_manager->start();
+    std::cout << "Plugin manager started (monitoring " << plugins_path << ")" << std::endl;
     
     // Initialize kill-switch monitoring
     KillSwitch::getInstance().refresh();

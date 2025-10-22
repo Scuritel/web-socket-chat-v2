@@ -24,6 +24,14 @@ app.use('/api/admin', adminRoute);
 const pluginsRoute = require('./routes/plugins');
 app.use('/api/plugins', pluginsRoute);
 
+// Serve Vite-built frontend in production
+if (process.env.NODE_ENV === 'production') {
+	app.use(express.static(path.join(__dirname, '../dist')));
+	app.get('*', (req, res) => {
+		res.sendFile(path.join(__dirname, '../dist/index.html'));
+	});
+}
+
 // Only start listening when executed directly; this allows tests to `require()` the app
 if (require.main === module) {
 	const port = process.env.PORT || 3000;

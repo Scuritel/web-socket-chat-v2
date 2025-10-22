@@ -1,0 +1,20 @@
+{
+  "plugin_name": "Example Plugin",
+  "plugin_version": "1.0.0",
+  "plugin_id": "example-plugin",
+  "description": "A simple example plugin for the WebSocket chat server",
+  "author": "Your Name",
+  "commands": [
+    {
+      "name": "hello",
+      "description": "Say hello",
+      "usage": "/plugin example-plugin hello"
+    },
+    {
+      "name": "echo",
+      "description": "Echo a message",
+      "usage": "/plugin example-plugin echo <message>"
+    }
+  ],
+  "min_server_version": "1.0.0"
+}

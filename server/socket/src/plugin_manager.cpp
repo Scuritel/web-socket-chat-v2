@@ -8,8 +8,8 @@
 namespace fs = std::filesystem;
 
 PluginManager::PluginManager(std::shared_ptr<PluginLoader> loader,
-                           const std::string& libraries_path)
-    : loader_(loader), libraries_path_(libraries_path), running_(false) {}
+                           const std::string& plugins_path)
+    : loader_(loader), plugins_path_(plugins_path), running_(false) {}
 
 PluginManager::~PluginManager() {
     stop_monitoring();
@@ -46,19 +46,19 @@ void PluginManager::stop_monitoring() {
 }
 
 bool PluginManager::should_be_enabled(const std::string& plugin_id) {
-    std::string enabled_file = libraries_path_ + "/" + plugin_id + "/.enabled";
+    std::string enabled_file = plugins_path_ + "/" + plugin_id + "/.enabled";
     
     // Check if .enabled file exists
     return fs::exists(enabled_file);
 }
 
 void PluginManager::scan_plugins() {
-    if (!fs::exists(libraries_path_)) {
+    if (!fs::exists(plugins_path_)) {
         return;
     }
     
     try {
-        for (const auto& entry : fs::directory_iterator(libraries_path_)) {
+        for (const auto& entry : fs::directory_iterator(plugins_path_)) {
             if (!entry.is_directory()) {
                 continue;
             }
