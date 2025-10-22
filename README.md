@@ -7,7 +7,7 @@ A high-performance, real-time messaging system with dynamic plugin loading capab
 
 ## 🚀 Quick Start
 
-Get the server running in **5 minutes**:
+Get the server running in **5 minutes**, then connect with the interactive client:
 
 ### Prerequisites
 
@@ -89,9 +89,108 @@ Open your browser to: **http://localhost:3000/pages/plugins/**
 
 You should see the plugin management interface!
 
+### 7. Connect with Interactive Client
+
+**Terminal 3 - Interactive Client:**
+```bash
+cd client/python-client
+pip install -r requirements.txt
+python interactive_client.py
+
+# Or connect to remote server
+python interactive_client.py --host example.com --port 9000
+```
+
+You'll see a REPL interface. Type `/help` to see available commands!
+
+---
+
+## 💬 Interactive Client Demo
+
+The interactive client provides a chat-like interface for testing:
+
+```
+$ python interactive_client.py
+============================================================
+🚀 WebSocket Plugin Server - Interactive Client
+============================================================
+Connecting to ws://localhost:9000...
+✅ Connected to ws://localhost:9000
+
+[client-abc123]> /help
+
+📋 Available server commands:
+  • register
+  • broadcast
+  • direct_message
+  • plugin_command
+  • help
+
+🔧 Client Commands:
+  /help                              - Show this help
+  /register [display_name]           - Register with server
+  /broadcast <message>               - Send to all clients
+  /dm <target_id> <message>          - Send private message
+  /plugin <plugin_id> <cmd> [params] - Execute plugin
+  /status                            - Show connection info
+  /quit                              - Exit
+
+[client-abc123]> /register Alice
+✅ Registered as: Alice (ID: client-abc123)
+
+[client-abc123]> /broadcast Hello World!
+✅ Broadcast sent
+
+[client-abc123]> /plugin echo-plugin echo {"message":"testing"}
+✅ Plugin response:
+{
+  "status": "ok",
+  "result": "ECHO: testing"
+}
+```
+
+**Pro Tip:** Open multiple terminals with `interactive_client.py` to simulate multi-user chat!
+
 ---
 
 ## 📋 What You Can Do Now
+
+### Use the Interactive Client (Recommended)
+
+The interactive client provides a REPL interface for real-time communication:
+
+```bash
+cd client/python-client
+python interactive_client.py
+```
+
+**Available Commands:**
+- `/help` - Show all available commands
+- `/register [name]` - Register with server (required first step)
+- `/broadcast <message>` - Send message to all connected clients
+- `/dm <client_id> <message>` - Send private message
+- `/plugin <id> <cmd> [params]` - Execute plugin command
+- `/status` - Show connection status
+- `/quit` - Exit client
+
+**Example Session:**
+```
+[client-abc123]> /register Alice
+✅ Registered as: Alice (ID: client-abc123)
+
+[client-abc123]> /broadcast Hello everyone!
+✅ Broadcast sent
+
+[client-abc123]> /plugin echo-plugin echo {"message":"test"}
+✅ Plugin response:
+{
+  "status": "ok",
+  "result": "ECHO: test"
+}
+
+[client-abc123]> /quit
+👋 Goodbye!
+```
 
 ### Upload a Plugin
 
@@ -106,19 +205,36 @@ You should see the plugin management interface!
 
 1. Click "Enable" on the uploaded plugin
 2. Wait 2 seconds for the plugin to load
-3. Connect with a client (see [Testing with Python Client](#testing-with-python-client))
+3. Test with the interactive client:
 
-### Testing with Python Client
+```bash
+# In a new terminal
+cd client/python-client
+python interactive_client.py
+
+# In the client REPL
+/register TestUser
+/plugin echo-plugin echo {"message":"Hello Plugin!"}
+```
+
+### Using the CLI Client (Non-Interactive)
+
+For scripting or one-off commands, use the original CLI:
 
 ```bash
 cd client/python-client
-pip install -r requirements.txt
 
-# Connect and register
+# Register
 python cli.py --command register --client-id test-client
 
-# Invoke plugin command
-python cli.py --command plugin_command --plugin-id echo-plugin --plugin-command echo --params '{"message":"Hello!"}'
+# Invoke plugin
+python cli.py --command plugin_command \
+  --plugin-id echo-plugin \
+  --plugin-command echo \
+  --params '{"message":"Hello!"}'
+
+# Broadcast message
+python cli.py --command broadcast --message "Hello everyone"
 ```
 
 ---
@@ -212,6 +328,7 @@ See `server/libraries/examples/echo-plugin/` for a complete example.
 - **[Technical Plan](specs/001-websocket-plugin-server/plan.md)** - Architecture and design
 - **[API Contracts](specs/001-websocket-plugin-server/contracts/)** - OpenAPI specs, schemas
 - **[Data Model](specs/001-websocket-plugin-server/data-model.md)** - Entity relationships
+- **[Client Usage Guide](client/python-client/README.md)** - Interactive and CLI client documentation
 
 ### For Contributors
 - **[Tasks](specs/001-websocket-plugin-server/tasks.md)** - Implementation task breakdown
@@ -286,6 +403,21 @@ Full API specification: [OpenAPI YAML](specs/001-websocket-plugin-server/contrac
 ---
 
 ## 🧪 Testing
+
+### Interactive Testing (Recommended)
+
+Start the interactive client for manual testing:
+
+```bash
+cd client/python-client
+python interactive_client.py --host localhost --port 9000
+```
+
+**Test Workflow:**
+1. Type `/register MyName` to register
+2. Type `/help` to see all available commands
+3. Try `/broadcast Hello!` to send a message
+4. Test plugins with `/plugin echo-plugin echo {"message":"test"}`
 
 ### Unit Tests (Web Server)
 
@@ -478,8 +610,10 @@ This project is licensed under the MIT License - see the LICENSE file for detail
 
 ## 🔗 Related Projects
 
+- **Interactive Client:** `client/python-client/interactive_client.py` - REPL interface for real-time interaction
+- **CLI Client:** `client/python-client/cli.py` - Command-line tool for scripting
+- **Client Documentation:** [client/python-client/README.md](client/python-client/README.md) - Complete usage guide
 - **Echo Plugin Example:** `server/libraries/examples/echo-plugin/`
-- **Python Client:** `client/python-client/`
 - **API Contracts:** `specs/001-websocket-plugin-server/contracts/`
 
 ---
