@@ -1,0 +1,401 @@
+[
+  {
+    "id": "last_message",
+    "label": "Последнее сообщение пользователя",
+    "description": "Return the last message from a specified user or global last message if no user provided",
+    "input_schema": {"type":"object","properties":{"client_id":{"type":"string"}},"required":[],"additionalProperties":true},
+    "output_schema": {"type":"object","properties":{"message":{"type":"string"},"from":{"type":"string"}}}
+  },
+  {
+    "id": "last_writer",
+    "label": "Последний пользователь писавший",
+    "description": "Return identifier/name of the last user who wrote a message",
+    "input_schema": {"type":"object","properties":{},"additionalProperties":false},
+    "output_schema": {"type":"object","properties":{"client_id":{"type":"string"},"display_name":{"type":"string"}}}
+  },
+  {
+    "id": "last_writer_reversed_name",
+    "label": "Последний пользователь писавший имя сзаду-наперед",
+    "description": "Return the last writer's name reversed",
+    "input_schema": {"type":"object","properties":{},"additionalProperties":false},
+    "output_schema": {"type":"object","properties":{"reversed_name":{"type":"string"}}}
+  },
+  {
+    "id": "log_file",
+    "label": "Лог файл",
+    "description": "Return path or contents (based on params) of server log related to chat",
+    "input_schema": {"type":"object","properties":{"since":{"type":"string","format":"date-time"},"tail_lines":{"type":"integer"}},"additionalProperties":true},
+    "output_schema": {"type":"object","properties":{"log_excerpt":{"type":"string"}}}
+  },
+  {
+    "id": "message_count",
+    "label": "Счетчик числа сообщений",
+    "description": "Return total message count or per-user if client_id provided",
+    "input_schema": {"type":"object","properties":{"client_id":{"type":"string"}},"additionalProperties":false},
+    "output_schema": {"type":"object","properties":{"count":{"type":"integer"}}}
+  },
+  {
+    "id": "first_or_last_joined",
+    "label": "Последний / первый вошедший пользователь",
+    "description": "Return first or last joined user; parameter `which`: 'first' or 'last'",
+    "input_schema": {"type":"object","properties":{"which":{"type":"string","enum":["first","last"]}},"required":["which"]},
+    "output_schema": {"type":"object","properties":{"client_id":{"type":"string"},"display_name":{"type":"string"}}}
+  },
+  {
+    "id": "authors_of_messages",
+    "label": "От каких пользователей писались сообщения",
+    "description": "List users who authored messages in a time window",
+    "input_schema": {"type":"object","properties":{"since":{"type":"string","format":"date-time"},"until":{"type":"string","format":"date-time"}},"additionalProperties":false},
+    "output_schema": {"type":"object","properties":{"authors":{"type":"array","items":{"type":"string"}}}}
+  },
+  {
+    "id": "current_user_count",
+    "label": "Сколько сейчас пользователей",
+    "description": "Return number of currently connected users",
+    "input_schema": {"type":"object","properties":{},"additionalProperties":false},
+    "output_schema": {"type":"object","properties":{"connected_count":{"type":"integer"}}}
+  },
+  {
+    "id": "who_changed_name_last",
+    "label": "Кто последний поменял имя и на кого",
+    "description": "Return last username change event details",
+    "input_schema": {"type":"object","properties":{},"additionalProperties":false},
+    "output_schema": {"type":"object","properties":{"old_name":{"type":"string"},"new_name":{"type":"string"},"client_id":{"type":"string"}}}
+  },
+  {
+    "id": "first2_last2_each_word",
+    "label": "Вместо сообщения выводить только первые 2 и последние 2 буквы каждого слова.",
+    "description": "Transform message: for each word return first 2 and last 2 letters",
+    "input_schema": {"type":"object","properties":{"message":{"type":"string"}},"required":["message"]},
+    "output_schema": {"type":"object","properties":{"transformed":{"type":"string"}}}
+  },
+  {
+    "id": "user_message_count",
+    "label": "Сколько сообщений написал пользователь",
+    "description": "Return number of messages written by a user",
+    "input_schema": {"type":"object","properties":{"client_id":{"type":"string"}},"required":[]},
+    "output_schema": {"type":"object","properties":{"count":{"type":"integer"}}}
+  },
+  {
+    "id": "repeat_last_private",
+    "label": "Повтор последнего личного сообщения пользователя",
+    "description": "Repeat last private message sent by specified user",
+    "input_schema": {"type":"object","properties":{"client_id":{"type":"string"}},"required":[]},
+    "output_schema": {"type":"object","properties":{"message":{"type":"string"}}}
+  },
+  {
+    "id": "client_ip",
+    "label": "ip клиента",
+    "description": "Return IP address for given client connection",
+    "input_schema": {"type":"object","properties":{"client_id":{"type":"string"}},"required":[]},
+    "output_schema": {"type":"object","properties":{"ip":{"type":"string","format":"ipv4"}}}
+  },
+  {
+    "id": "avg_name_length",
+    "label": "Среднее длина имен пользователей",
+    "description": "Return average length of display names among connected users",
+    "input_schema": {"type":"object","properties":{},"additionalProperties":false},
+    "output_schema": {"type":"object","properties":{"average_length":{"type":"number"}}}
+  },
+  {
+    "id": "kick_user",
+    "label": "Kick пользователя",
+    "description": "Disconnect a user by client_id",
+    "input_schema": {"type":"object","properties":{"client_id":{"type":"string"}},"required":["client_id"]},
+    "output_schema": {"type":"object","properties":{"result":{"type":"string"}}}
+  },
+  {
+    "id": "com_send_user",
+    "label": "В com порт отправлять сообщения выбранного пользователя",
+    "description": "Send selected user's messages to a COM port. Parameter: com_port, client_id",
+    "input_schema": {"type":"object","properties":{"com_port":{"type":"string"},"client_id":{"type":"string"}},"required":["com_port","client_id"]},
+    "output_schema": {"type":"object","properties":{"result":{"type":"string"}}}
+  },
+  {
+    "id": "com_send_except_user",
+    "label": "В com порт отправлять все сообщения, кроме выбранного пользователя",
+    "description": "Send all messages except from selected user to a COM port",
+    "input_schema": {"type":"object","properties":{"com_port":{"type":"string"},"client_id":{"type":"string"}},"required":["com_port"]},
+    "output_schema": {"type":"object","properties":{"result":{"type":"string"}}}
+  },
+  {
+    "id": "add_user_blacklist",
+    "label": "Добавление пользователя в «черный» список",
+    "description": "Add user to blacklist (cannot send to public chat but can send private messages)",
+    "input_schema": {"type":"object","properties":{"client_id":{"type":"string"}},"required":["client_id"]},
+    "output_schema": {"type":"object","properties":{"status":{"type":"string"}}}
+  },
+  {
+    "id": "user_color",
+    "label": "Цвет пользователя",
+    "description": "Set or get user's color",
+    "input_schema": {"type":"object","properties":{"client_id":{"type":"string"},"color":{"type":"string"}},"required":[]},
+    "output_schema": {"type":"object","properties":{"color":{"type":"string"}}}
+  },
+  {
+    "id": "hashtag_replace_between_two",
+    "label": "Хэштег для замены сообщений двух пользователей между собой",
+    "description": "Define a hashtag that swaps messages between two users",
+    "input_schema": {"type":"object","properties":{"user_a":{"type":"string"},"user_b":{"type":"string"},"hashtag":{"type":"string"}},"required":[]},
+    "output_schema": {"type":"object","properties":{"status":{"type":"string"}}}
+  },
+  {
+    "id": "hashtag_monopoly_user",
+    "label": "По хэштегу выбираем пользователя с монопольным выводом сообщений",
+    "description": "Enable monopoly output for a user by hashtag (only their messages shown); provide cancel hashtag to restore",
+    "input_schema": {"type":"object","properties":{"client_id":{"type":"string"},"hashtag":{"type":"string"},"action":{"type":"string","enum":["enable","disable"]}},"required":["client_id","action"]},
+    "output_schema": {"type":"object","properties":{"status":{"type":"string"}}}
+  },
+  {
+    "id": "set_colors_self_server",
+    "label": "Цвет своих и цвет сообщений сервера задавать",
+    "description": "Set colors for own messages and server messages",
+    "input_schema": {"type":"object","properties":{"self_color":{"type":"string"},"server_color":{"type":"string"}},"required":[]},
+    "output_schema": {"type":"object","properties":{"status":{"type":"string"}}}
+  },
+  {
+    "id": "toggle_receive_from_user",
+    "label": "Запрет/разрешение получать сообщение от пользователя",
+    "description": "Block or allow receiving messages from a specific user",
+    "input_schema": {"type":"object","properties":{"target_id":{"type":"string"},"action":{"type":"string","enum":["block","allow"]}},"required":["target_id","action"]},
+    "output_schema": {"type":"object","properties":{"status":{"type":"string"}}}
+  },
+  {
+  "id": "add_word_blacklist",
+  "label": "Добавление слова в \"черный список\"",
+    "description": "Add forbidden word to blacklist to sanitize messages",
+    "input_schema": {"type":"object","properties":{"word":{"type":"string"}},"required":["word"]},
+    "output_schema": {"type":"object","properties":{"status":{"type":"string"}}}
+  },
+  {
+    "id": "hash_command_handling",
+    "label": "Обработка сообщений с “#” и если не из списка команд – сообщение отправившему о невозможности такой команды",
+    "description": "If a message starts with # and is not a recognized command, notify sender",
+    "input_schema": {"type":"object","properties":{"message":{"type":"string"}},"required":["message"]},
+    "output_schema": {"type":"object","properties":{"notified":{"type":"boolean"}}}
+  },
+  {
+    "id": "message_to_multiple",
+    "label": "Сообщение нескольким клиентам через запятую",
+    "description": "Send a message to multiple recipients specified by comma-separated client IDs",
+    "input_schema": {"type":"object","properties":{"recipients":{"type":"array","items":{"type":"string"}},"message":{"type":"string"}},"required":["recipients","message"]},
+    "output_schema": {"type":"object","properties":{"delivered_to":{"type":"array","items":{"type":"string"}}}}
+  },
+  {
+    "id": "append_message_number",
+    "label": "Добавлять к сообщению его номер",
+    "description": "Append incremental message number to outgoing messages",
+    "input_schema": {"type":"object","properties":{"enable":{"type":"boolean"}},"required":[]},
+    "output_schema": {"type":"object","properties":{"status":{"type":"string"}}}
+  },
+  {
+    "id": "alphabetize_words",
+    "label": "В сообщении выводить слова в алфавитном порядке",
+    "description": "Transform a message to have words alphabetized",
+    "input_schema": {"type":"object","properties":{"message":{"type":"string"}},"required":["message"]},
+    "output_schema": {"type":"object","properties":{"transformed":{"type":"string"}}}
+  },
+  {
+    "id": "reverse_message_for_user",
+    "label": "«переворачивать» сообщение от заданного пользователя",
+    "description": "Reverse words or characters of messages from a specified user",
+    "input_schema": {"type":"object","properties":{"client_id":{"type":"string"},"mode":{"type":"string","enum":["words","chars"]}},"required":["client_id"]},
+    "output_schema": {"type":"object","properties":{"status":{"type":"string"}}}
+  },
+  {
+    "id": "create_word_blacklist",
+    "label": "Создать black list для запрещенного слова (слов)",
+    "description": "Create or extend a word blacklist",
+    "input_schema": {"type":"object","properties":{"words":{"type":"array","items":{"type":"string"}}},"required":["words"]},
+    "output_schema": {"type":"object","properties":{"status":{"type":"string"}}}
+  },
+  {
+    "id": "caps_for_user",
+    "label": "Вывод сообщения определенного пользователя capsом",
+    "description": "Force messages from a user to be uppercased",
+    "input_schema": {"type":"object","properties":{"client_id":{"type":"string"},"enable":{"type":"boolean"}},"required":["client_id"]},
+    "output_schema": {"type":"object","properties":{"status":{"type":"string"}}}
+  },
+  {
+    "id": "zabor_style_transform",
+    "label": "Добавить функционал преобразования сообщения пользователя в стиль «забор»",
+    "description": "Transform a user's message into 'zabor' style (pipe-like)",
+    "input_schema": {"type":"object","properties":{"client_id":{"type":"string"},"enable":{"type":"boolean"}},"required":["client_id"]},
+    "output_schema": {"type":"object","properties":{"transformed":{"type":"string"}}}
+  },
+  {
+    "id": "first3_each_word",
+    "label": "Выводить только первые 3 символа каждого слова сообщения",
+    "description": "Transform message to show first 3 chars of each word",
+    "input_schema": {"type":"object","properties":{"message":{"type":"string"}},"required":["message"]},
+    "output_schema": {"type":"object","properties":{"transformed":{"type":"string"}}}
+  },
+  {
+    "id": "last3_each_word",
+    "label": "Выводить только последние 3 символа каждого слова сообщения",
+    "description": "Transform message to show last 3 chars of each word",
+    "input_schema": {"type":"object","properties":{"message":{"type":"string"}},"required":["message"]},
+    "output_schema": {"type":"object","properties":{"transformed":{"type":"string"}}}
+  },
+  {
+    "id": "word_lengths_instead",
+    "label": "Вместо слов выводить их длины",
+    "description": "Replace words with their lengths",
+    "input_schema": {"type":"object","properties":{"message":{"type":"string"}},"required":["message"]},
+    "output_schema": {"type":"object","properties":{"transformed":{"type":"string"}}}
+  },
+  {
+    "id": "user_message_log_array",
+    "label": "Создать массив лога сообщений заданного пользователя",
+    "description": "Return an array of messages for a given user", 
+    "input_schema": {"type":"object","properties":{"client_id":{"type":"string"}},"required":[]},
+    "output_schema": {"type":"object","properties":{"log":{"type":"array","items":{"type":"string"}}}}
+  },
+  {
+    "id": "append_suffix_for_user",
+    "label": "Для любого пользователя можно дописать «добавку» к окончанию его предложения",
+    "description": "Append a suffix to every message from a user",
+    "input_schema": {"type":"object","properties":{"client_id":{"type":"string"},"suffix":{"type":"string"}},"required":["client_id","suffix"]},
+    "output_schema": {"type":"object","properties":{"status":{"type":"string"}}}
+  },
+  {
+    "id": "auto_close_after_n_messages",
+    "label": "Пользователь задает число сообщений, после которых чат автоматически закроется",
+    "description": "Set automatic chat close countdown by number of messages",
+    "input_schema": {"type":"object","properties":{"count":{"type":"integer"}},"required":["count"]},
+    "output_schema": {"type":"object","properties":{"remaining":{"type":"integer"}}}
+  },
+  {
+    "id": "reply_hashtag_next_message",
+    "label": "Пользователь при вводе хэштега #reply отправляет следующее свое сообщение только пославшему предыдущее сообщение пользователю",
+    "description": "If user uses #reply, next message is sent only to the last sender",
+    "input_schema": {"type":"object","properties":{"enable":{"type":"boolean"}},"required":[]},
+    "output_schema": {"type":"object","properties":{"status":{"type":"string"}}}
+  },
+  {
+    "id": "color_hashtag",
+    "label": "Пользователь с помощью хэштега #color изменяет цвет своего сообщения у всех",
+    "description": "User can change color of their messages via #color hashtag",
+    "input_schema": {"type":"object","properties":{"color":{"type":"string"}},"required":["color"]},
+    "output_schema": {"type":"object","properties":{"status":{"type":"string"}}}
+  },
+  {
+    "id": "replacement_list",
+    "label": "Реализовать механизм добавления списка замены и реализацию замены целевого фрагмента на предложенный",
+    "description": "Add replacement rules and apply replacements in messages",
+    "input_schema": {"type":"object","properties":{"pattern":{"type":"string"},"replacement":{"type":"string"}},"required":["pattern","replacement"]},
+    "output_schema": {"type":"object","properties":{"status":{"type":"string"}}}
+  },
+  {
+    "id": "number_sequence_by_hashtag",
+    "label": "По вводу хэштэга заменять попадающие числа на последовательность чисел от попавшего числа до 0",
+    "description": "Replace numbers with descending sequence to 0",
+    "input_schema": {"type":"object","properties":{"message":{"type":"string"}},"required":["message"]},
+    "output_schema": {"type":"object","properties":{"transformed":{"type":"string"}}}
+  },
+  {
+    "id": "trim_hashtag",
+    "label": "Хештег #trim 5 все слова обрезать до 5 символа",
+    "description": "Trim all words to N characters",
+    "input_schema": {"type":"object","properties":{"n":{"type":"integer"}},"required":["n"]},
+    "output_schema": {"type":"object","properties":{"transformed":{"type":"string"}}}
+  },
+  {
+    "id": "increase_hashtag",
+    "label": "Хэштег #increase 5 все слова увеличивать до 5 символов циклически повторяя",
+    "description": "Increase words to length N by cyclic repetition",
+    "input_schema": {"type":"object","properties":{"n":{"type":"integer"}},"required":["n"]},
+    "output_schema": {"type":"object","properties":{"transformed":{"type":"string"}}}
+  },
+  {
+    "id": "user_upper_hashtag",
+    "label": "Хештег #UserUpper сообщения пользователя капсом",
+    "description": "User's messages become uppercase via hashtag",
+    "input_schema": {"type":"object","properties":{"client_id":{"type":"string"}},"required":[]},
+    "output_schema": {"type":"object","properties":{"status":{"type":"string"}}}
+  },
+  {
+    "id": "user_zabor_hashtag",
+    "label": "Хэштег #UserZabor сообщения пользователя забором",
+    "description": "Apply 'zabor' style to user's messages via hashtag",
+    "input_schema": {"type":"object","properties":{"client_id":{"type":"string"}},"required":[]},
+    "output_schema": {"type":"object","properties":{"status":{"type":"string"}}}
+  },
+  {
+    "id": "global_public_message_count",
+    "label": "Вывод в чат числа сообщений, введенных всеми пользователями только в общий чат",
+    "description": "Return count of messages written to public chat by all users",
+    "input_schema": {"type":"object","properties":{},"additionalProperties":false},
+    "output_schema": {"type":"object","properties":{"count":{"type":"integer"}}}
+  },
+  {
+    "id": "user_private_message_count_public",
+    "label": "Вывод в чат числа сообщений, введенных конкретным пользователем личный чат (но для всех пользователей)",
+    "description": "Return count of private messages sent by a user, posted publicly",
+    "input_schema": {"type":"object","properties":{"client_id":{"type":"string"}},"required":[]},
+    "output_schema": {"type":"object","properties":{"count":{"type":"integer"}}}
+  },
+  {
+    "id": "add_user_suffix_hashtag",
+    "label": "Хэштег на добавление для конкретного пользователя строковой добавки",
+    "description": "Add a suffix to be appended to user's messages via hashtag",
+    "input_schema": {"type":"object","properties":{"client_id":{"type":"string"},"suffix":{"type":"string"}},"required":["client_id","suffix"]},
+    "output_schema": {"type":"object","properties":{"status":{"type":"string"}}}
+  },
+  {
+    "id": "request_last_message_of_user",
+    "label": "На клиенте для каждого пользователя можно «запросить» последнее его сообщение",
+    "description": "Return last public message of a specified user",
+    "input_schema": {"type":"object","properties":{"client_id":{"type":"string"}},"required":[]},
+    "output_schema": {"type":"object","properties":{"message":{"type":"string"}}}
+  },
+  {
+    "id": "repeat_send_count",
+    "label": "Сделать в визуальном чате при выборе клиента для отправки личного сообщения ... выбор числа повтора отправки сообщения",
+    "description": "Send a private message multiple times as specified",
+    "input_schema": {"type":"object","properties":{"client_id":{"type":"string"},"count":{"type":"integer"},"message":{"type":"string"}},"required":["client_id","count","message"]},
+    "output_schema": {"type":"object","properties":{"delivered_count":{"type":"integer"}}}
+  },
+  {
+    "id": "spam_detection_ui",
+    "label": "Вывод информации о том, что текущий клиент рассылает спам",
+    "description": "Detect repeated messages and surface spam warnings in UI",
+    "input_schema": {"type":"object","properties":{"client_id":{"type":"string"}},"required":[]},
+    "output_schema": {"type":"object","properties":{"is_spamming":{"type":"boolean"}}}
+  },
+  {
+    "id": "toggle_antispam_for_client",
+    "label": "Включение/отключение режима «антиспам» для конкретного клиента",
+    "description": "Enable or disable anti-spam filtering for a client",
+    "input_schema": {"type":"object","properties":{"client_id":{"type":"string"},"enable":{"type":"boolean"}},"required":["client_id"]},
+    "output_schema": {"type":"object","properties":{"status":{"type":"string"}}}
+  },
+  {
+    "id": "reverse_words_server_side",
+    "label": "Функция «выворачивания задом-наперед» всех введенных слов сообщения",
+    "description": "Reverse words server-side for a selected user",
+    "input_schema": {"type":"object","properties":{"client_id":{"type":"string"}},"required":["client_id"]},
+    "output_schema": {"type":"object","properties":{"status":{"type":"string"}}}
+  },
+  {
+    "id": "user_statistics_ui",
+    "label": "Запрос и вывод статистики для выбранного пользователя",
+    "description": "Return statistics for selected user",
+    "input_schema": {"type":"object","properties":{"client_id":{"type":"string"}},"required":["client_id"]},
+    "output_schema": {"type":"object","properties":{"messages_count":{"type":"integer"},"first_seen":{"type":"string","format":"date-time"}}}
+  },
+  {
+    "id": "repeat_last_message_for_user",
+    "label": "Для выбранного в интерфейсе пользователя, повторить его последнее сообщение.",
+    "description": "Repeat specified user's last message",
+    "input_schema": {"type":"object","properties":{"client_id":{"type":"string"}},"required":["client_id"]},
+    "output_schema": {"type":"object","properties":{"message":{"type":"string"}}}
+  },
+  {
+    "id": "help",
+    "label": "help",
+    "description": "List all available commands and usage/help text",
+    "input_schema": {"type":"object","properties":{},"additionalProperties":false},
+    "output_schema": {"type":"object","properties":{"commands":{"type":"array","items":{"type":"object"}}}}
+  }
+]

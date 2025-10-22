@@ -1,0 +1,82 @@
+openapi: 3.0.3
+info:
+  title: WebSocket Plugin Server API
+  version: 1.0.0
+paths:
+  /api/plugins:
+    get:
+      summary: List uploaded plugins
+      responses:
+        '200':
+          description: plugin list
+    post:
+      summary: Upload a plugin (.so + manifest)
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+                manifest:
+                  type: string
+      responses:
+        '201':
+          description: uploaded
+  /api/plugins/{pluginId}:
+    get:
+      summary: Download plugin metadata
+      parameters:
+        - name: pluginId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: plugin metadata
+    delete:
+      summary: Remove plugin
+      parameters:
+        - name: pluginId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: removed
+  /api/plugins/{pluginId}/enable:
+    post:
+      summary: Enable plugin
+      parameters:
+        - name: pluginId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: enabled
+  /api/plugins/{pluginId}/disable:
+    post:
+      summary: Disable plugin
+      parameters:
+        - name: pluginId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: disabled
+  /api/commands:
+    get:
+      summary: List all available commands (including plugin-provided)
+      responses:
+        '200':
+          description: command list
+servers:
+  - url: http://localhost:3000

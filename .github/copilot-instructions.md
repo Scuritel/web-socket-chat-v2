@@ -1,4 +1,4 @@
-The repository is small and uses a prompt-driven development flow (see `.github/prompts/*` and `.specify/*`). These instructions help an AI coding agent be immediately productive in this project.
+﻿The repository is small and uses a prompt-driven development flow (see `.github/prompts/*` and `.specify/*`). These instructions help an AI coding agent be immediately productive in this project.
 
 - Project overview
   - This repository appears to be a WebSocket-based chat app (name: `web-socket-chat-v2`). The workspace contains repository configuration and prompt templates in `.github/prompts/` and runbook/scripts in `.specify/`.
