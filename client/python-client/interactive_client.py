@@ -25,6 +25,8 @@ class InteractiveClient:
         self.registered = False
         self.response_queue: asyncio.Queue = asyncio.Queue()
         self.listener_task: Optional[asyncio.Task] = None
+        self.keepalive_task: Optional[asyncio.Task] = None
+        self.intentional_close = False  # Track if user requested close
 
     async def connect(self):
         """Connect to the WebSocket server"""
@@ -33,10 +35,24 @@ class InteractiveClient:
             print(f"✅ Connected to {self.uri}")
             # Start background message listener
             self.listener_task = asyncio.create_task(self.message_listener())
+            # Start keepalive task to prevent timeout
+            self.keepalive_task = asyncio.create_task(self.keepalive())
             return True
         except Exception as e:
             print(f"❌ Connection failed: {e}")
             return False
+
+    async def keepalive(self):
+        """Send ping frames every 30 seconds to keep connection alive"""
+        try:
+            while True:
+                await asyncio.sleep(30)
+                if not self.intentional_close:
+                    await self.websocket.ping()
+        except asyncio.CancelledError:
+            pass  # Task cancelled during shutdown
+        except Exception:
+            pass  # Connection already closed
 
     async def message_listener(self):
         """Background task that receives all messages and routes them"""
@@ -67,7 +83,11 @@ class InteractiveClient:
                     pass  # Ignore non-JSON messages
 
         except websockets.exceptions.ConnectionClosed:
-            print("\n⚠️  Connection closed by server")
+            # Only show warning if the user didn't request the close
+            if not self.intentional_close:
+                print("\n⚠️  Connection closed by server")
+                print("   The server may have stopped or your connection timed out.")
+                print("   Type /quit to exit, or the client may become unresponsive.")
         except Exception as e:
             print(f"\n⚠️  Listener error: {e}")
 
@@ -256,6 +276,7 @@ class InteractiveClient:
 
                     # Handle commands
                     if command == "/quit" or command == "/exit":
+                        self.intentional_close = True  # Mark as intentional close
                         print("👋 Goodbye!")
                         break
 
@@ -307,6 +328,8 @@ class InteractiveClient:
         finally:
             if self.listener_task and not self.listener_task.done():
                 self.listener_task.cancel()
+            if self.keepalive_task and not self.keepalive_task.done():
+                self.keepalive_task.cancel()
             if self.websocket:
                 await self.websocket.close()
                 print("✅ Connection closed")

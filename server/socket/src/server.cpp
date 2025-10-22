@@ -180,6 +180,13 @@ int main(int argc, char* argv[]) {
                                 websocket::Opcode::TEXT, response);
                             send(fd, response_frame.data(), response_frame.size(), 0);
                         }
+                        else if (frame.opcode == websocket::Opcode::PING) {
+                            // Respond to PING with PONG (keepalive)
+                            std::string pong_payload(frame.payload.begin(), frame.payload.end());
+                            auto pong_frame = websocket::create_frame(
+                                websocket::Opcode::PONG, pong_payload);
+                            send(fd, pong_frame.data(), pong_frame.size(), 0);
+                        }
                         else if (frame.opcode == websocket::Opcode::CLOSE) {
                             std::cout << "Client requested close: fd=" << fd << std::endl;
                             registry->remove_client(fd);
