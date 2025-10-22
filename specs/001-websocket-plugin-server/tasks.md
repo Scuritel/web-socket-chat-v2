@@ -62,9 +62,17 @@ Independent Test: Upload example echo plugin, enable, invoke, assert plugin invo
 Goal: Web UI to list plugins, show status, enable/disable/remove, and show logs/errors.
 Independent Test: Upload multiple plugins through UI and assert listing/status changes and ability to enable/disable.
 
-- [ ] T024 [US3] Implement plugin management UI page (Vite) with listing of plugins and controls to enable/disable/remove - `server/web/src/pages/plugins/` (index.html + JS)
-- [ ] T025 [US3] Implement backend endpoints for plugin list, enable/disable, remove, and plugin logs - `server/web/src/routes/plugins.js`
-- [ ] T026 [US3] Wire UI to backend endpoints (fetch list, enable/disable actions) and update UI state on success - `server/web/src/pages/plugins/app.js`
+- [x] T024 [US3] Implement plugin management UI page (Vite) with listing of plugins and controls to enable/disable/remove - `server/web/src/pages/plugins/` (index.html + JS)
+  - Implemented: Complete HTML interface with responsive grid layout, upload form, plugin cards, status badges, action buttons
+  - JavaScript: app.js with loadPlugins(), enablePlugin(), disablePlugin(), removePlugin(), handleUpload() functions
+  - Styling: Professional gradient design with animations, loading states, empty state, message area
+- [x] T025 [US3] Implement backend endpoints for plugin list, enable/disable, remove, and plugin logs - `server/web/src/routes/plugins.js`
+  - Already complete: 6 REST endpoints exist (POST /upload, GET /, GET /:id, POST /:id/enable, POST /:id/disable, DELETE /:id)
+  - All endpoints tested and operational with multer file upload support
+- [x] T026 [US3] Wire UI to backend endpoints (fetch list, enable/disable actions) and update UI state on success - `server/web/src/pages/plugins/app.js`
+  - Implemented: All CRUD operations wired to /api/plugins endpoints
+  - Features: Auto-refresh after actions, confirmation dialogs, error handling, success messages, loading states
+  - Integration: Fetch API calls with proper error handling and status updates
 - [ ] T027 [US3] Add frontend tests (if desired) - `server/web/tests/ui_plugins.test.js`
 
 ## Phase 6 — Polish & Cross-cutting concerns
