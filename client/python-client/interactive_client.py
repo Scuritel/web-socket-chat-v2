@@ -32,7 +32,12 @@ class InteractiveClient:
     async def connect(self):
         """Connect to the WebSocket server"""
         try:
-            self.websocket = await websockets.connect(self.uri)
+            # Increase ping timeout to prevent premature disconnections
+            self.websocket = await websockets.connect(
+                self.uri,
+                ping_interval=20,  # Send ping every 20 seconds
+                ping_timeout=60,  # Wait up to 60 seconds for pong
+            )
             print(f"✅ Connected to {self.uri}")
             # Start background message listener
             self.listener_task = asyncio.create_task(self.message_listener())
