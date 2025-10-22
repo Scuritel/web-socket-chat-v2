@@ -1,0 +1,37 @@
+// Message Router - handles broadcast and direct messages
+#ifndef MESSAGE_ROUTER_H
+#define MESSAGE_ROUTER_H
+
+#include "client_registry.h"
+#include <string>
+#include <memory>
+
+class MessageRouter {
+public:
+    explicit MessageRouter(std::shared_ptr<ClientRegistry> registry);
+    
+    // Route message to appropriate handler based on command
+    std::string route_message(int sender_fd, const std::string& message_json);
+    
+    // Handle registration request
+    std::string handle_registration(int socket_fd, const std::string& client_id,
+                                   const std::string& display_name);
+    
+    // Handle broadcast message
+    std::string handle_broadcast(int sender_fd, const std::string& content);
+    
+    // Handle direct message
+    std::string handle_direct_message(int sender_fd, const std::string& target_id,
+                                     const std::string& content);
+    
+    // Handle help/commands request
+    std::string handle_help();
+
+private:
+    std::shared_ptr<ClientRegistry> registry_;
+    
+    // Helper to send message to specific client
+    bool send_to_client(int socket_fd, const std::string& message);
+};
+
+#endif // MESSAGE_ROUTER_H

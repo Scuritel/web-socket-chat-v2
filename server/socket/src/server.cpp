@@ -1,8 +1,168 @@
-// Placeholder WebSocket server - will be implemented in Phase 3
+// WebSocket Plugin Server - Main Implementation
+#include "websocket.h"
+#include "client_registry.h"
+#include "message_router.h"
 #include <iostream>
+#include <cstring>
+#include <sys/socket.h>
+#include <netinet/in.h>
+#include <unistd.h>
+#include <arpa/inet.h>
+#include <poll.h>
+#include <vector>
+#include <algorithm>
+
+constexpr int DEFAULT_PORT = 9000;
+constexpr int MAX_CLIENTS = 100;
+constexpr int BUFFER_SIZE = 4096;
 
 int main(int argc, char* argv[]) {
-    std::cout << "WebSocket plugin server placeholder\n";
-    std::cout << "TODO: Implement WebSocket server (Phase 3, T012-T017)\n";
+    int port = DEFAULT_PORT;
+    
+    // Parse command line arguments
+    for (int i = 1; i < argc; ++i) {
+        if (std::strcmp(argv[i], "--port") == 0 && i + 1 < argc) {
+            port = std::atoi(argv[i + 1]);
+            ++i;
+        }
+    }
+    
+    std::cout << "WebSocket Plugin Server starting on port " << port << std::endl;
+    
+    // Create socket
+    int server_fd = socket(AF_INET, SOCK_STREAM, 0);
+    if (server_fd < 0) {
+        std::cerr << "Failed to create socket" << std::endl;
+        return 1;
+    }
+    
+    // Set socket options
+    int opt = 1;
+    setsockopt(server_fd, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt));
+    
+    // Bind socket
+    struct sockaddr_in address;
+    std::memset(&address, 0, sizeof(address));
+    address.sin_family = AF_INET;
+    address.sin_addr.s_addr = INADDR_ANY;
+    address.sin_port = htons(port);
+    
+    if (bind(server_fd, (struct sockaddr*)&address, sizeof(address)) < 0) {
+        std::cerr << "Bind failed" << std::endl;
+        close(server_fd);
+        return 1;
+    }
+    
+    // Listen
+    if (listen(server_fd, MAX_CLIENTS) < 0) {
+        std::cerr << "Listen failed" << std::endl;
+        close(server_fd);
+        return 1;
+    }
+    
+    std::cout << "Server listening on port " << port << std::endl;
+    
+    // Initialize client registry and router
+    auto registry = std::make_shared<ClientRegistry>();
+    MessageRouter router(registry);
+    
+    // Poll-based event loop
+    std::vector<struct pollfd> poll_fds;
+    poll_fds.push_back({server_fd, POLLIN, 0});
+    
+    std::unordered_map<int, std::vector<uint8_t>> client_buffers;
+    std::unordered_map<int, bool> handshake_done;
+    
+    while (true) {
+        int poll_count = poll(poll_fds.data(), poll_fds.size(), -1);
+        
+        if (poll_count < 0) {
+            std::cerr << "Poll error" << std::endl;
+            break;
+        }
+        
+        // Check for new connections
+        if (poll_fds[0].revents & POLLIN) {
+            struct sockaddr_in client_addr;
+            socklen_t client_len = sizeof(client_addr);
+            int client_fd = accept(server_fd, (struct sockaddr*)&client_addr, &client_len);
+            
+            if (client_fd >= 0) {
+                std::cout << "New connection: fd=" << client_fd << std::endl;
+                poll_fds.push_back({client_fd, POLLIN, 0});
+                handshake_done[client_fd] = false;
+            }
+        }
+        
+        // Check existing clients
+        for (size_t i = 1; i < poll_fds.size(); ) {
+            int fd = poll_fds[i].fd;
+            
+            if (poll_fds[i].revents & (POLLIN | POLLERR | POLLHUP)) {
+                char buffer[BUFFER_SIZE];
+                ssize_t bytes = recv(fd, buffer, sizeof(buffer), 0);
+                
+                if (bytes <= 0) {
+                    // Connection closed
+                    std::cout << "Client disconnected: fd=" << fd << std::endl;
+                    registry->remove_client(fd);
+                    close(fd);
+                    poll_fds.erase(poll_fds.begin() + i);
+                    client_buffers.erase(fd);
+                    handshake_done.erase(fd);
+                    continue;
+                }
+                
+                // Handle WebSocket handshake
+                if (!handshake_done[fd]) {
+                    std::string request(buffer, bytes);
+                    std::string response = websocket::handle_handshake(request);
+                    
+                    if (!response.empty()) {
+                        send(fd, response.c_str(), response.length(), 0);
+                        handshake_done[fd] = true;
+                        std::cout << "WebSocket handshake complete: fd=" << fd << std::endl;
+                    }
+                } else {
+                    // Parse WebSocket frames
+                    auto& buf = client_buffers[fd];
+                    buf.insert(buf.end(), buffer, buffer + bytes);
+                    
+                    size_t consumed = 0;
+                    auto frame = websocket::parse_frame(buf, consumed);
+                    
+                    if (consumed > 0) {
+                        buf.erase(buf.begin(), buf.begin() + consumed);
+                        
+                        if (frame.opcode == websocket::Opcode::TEXT) {
+                            std::string message(frame.payload.begin(), frame.payload.end());
+                            std::cout << "Received: " << message << std::endl;
+                            
+                            // Route message
+                            std::string response = router.route_message(fd, message);
+                            
+                            // Send response
+                            auto response_frame = websocket::create_frame(
+                                websocket::Opcode::TEXT, response);
+                            send(fd, response_frame.data(), response_frame.size(), 0);
+                        }
+                        else if (frame.opcode == websocket::Opcode::CLOSE) {
+                            std::cout << "Client requested close: fd=" << fd << std::endl;
+                            registry->remove_client(fd);
+                            close(fd);
+                            poll_fds.erase(poll_fds.begin() + i);
+                            client_buffers.erase(fd);
+                            handshake_done.erase(fd);
+                            continue;
+                        }
+                    }
+                }
+            }
+            
+            ++i;
+        }
+    }
+    
+    close(server_fd);
     return 0;
 }

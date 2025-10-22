@@ -32,12 +32,12 @@ Generated: 2025-10-22
 Goal: Provide WebSocket server, client registration, broadcast and direct message flows.
 Independent Test: Start server and two clients, register, broadcast, send direct message, assert expected recipients and acknowledgements.
 
-- [ ] T012 [US1] Create C++ WebSocket server skeleton that accepts connections and maintains client registry (configurable IP/port) - `server/socket/src/server.cpp`
-- [ ] T013 [US1] Implement client registration message handling and acknowledgement in the socket server - `server/socket/src/registration.cpp`
-- [ ] T014 [US1] Implement `broadcast` routing logic in server to relay messages to all connected clients - `server/socket/src/broadcast.cpp`
-- [ ] T015 [US1] Implement `direct_message` routing logic in server to deliver to specified client id - `server/socket/src/direct_message.cpp`
-- [ ] T016 [US1] Create a simple Python client script that can register and send `broadcast` and `direct_message` commands for manual testing - `client/python-client/cli.py`
-- [ ] T017 [US1] Add integration smoke test script to simulate two clients and assert SC-001/ack behavior (manual script) - `server/socket/tests/smoke_test.py`
+- [x] T012 [US1] Create C++ WebSocket server skeleton that accepts connections and maintains client registry (configurable IP/port) - `server/socket/src/server.cpp`
+- [x] T013 [US1] Implement client registration message handling and acknowledgement in the socket server - `server/socket/src/client_registry.cpp` + `message_router.cpp`
+- [x] T014 [US1] Implement `broadcast` routing logic in server to relay messages to all connected clients - `server/socket/src/message_router.cpp`
+- [x] T015 [US1] Implement `direct_message` routing logic in server to deliver to specified client id - `server/socket/src/message_router.cpp`
+- [x] T016 [US1] Create a simple Python client script that can register and send `broadcast` and `direct_message` commands for manual testing - `client/python-client/cli.py`
+- [x] T017 [US1] Add integration smoke test script to simulate two clients and assert SC-001/ack behavior (manual script) - `server/socket/tests/smoke_test.py`
 
 ## Phase 4 — User Story 2 (US2) P2: Dynamic plugin loading via .so
 Goal: Upload, enable, and invoke commands from a plugin without server restart.
