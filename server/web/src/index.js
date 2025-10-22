@@ -20,9 +20,9 @@ app.use('/api/admin', managementLimiter);
 const adminRoute = require('./routes/admin');
 app.use('/api/admin', adminRoute);
 
-// Placeholder for other plugin routes (uploads, enable/disable)
-// const pluginsRoute = require('./routes/plugins');
-// app.use('/api/plugins', pluginsRoute);
+// Mount plugin routes (uploads, enable/disable)
+const pluginsRoute = require('./routes/plugins');
+app.use('/api/plugins', pluginsRoute);
 
 // Only start listening when executed directly; this allows tests to `require()` the app
 if (require.main === module) {

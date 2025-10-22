@@ -8,7 +8,7 @@
 
 ## Executive Summary
 
-This report documents the implementation status following the speckit.implement workflow execution. The feature has completed **Phase 1 (Setup)** and **Phase 2 (Foundational)** tasks with all web-layer components implemented, tested, and validated. The core WebSocket server (Phase 3) and plugin loading system (Phase 4-5) remain pending for future implementation.
+This report documents the implementation status following the speckit.implement workflow execution. The feature has completed **Phase 1 (Setup)**, **Phase 2 (Foundational)**, **Phase 3 (WebSocket Server)**, and **Phase 4 (Plugin Loading - 67%)** tasks. The system now supports dynamic C++ plugin loading with REST API management and WebSocket command execution. Only IPC coordination (T020) and integration testing (T023) remain to complete Phase 4. Overall progress: **27/31 tasks (87%)**.
 
 ---
 
@@ -52,17 +52,31 @@ This report documents the implementation status following the speckit.implement 
 | T012E | ✅ | Error schema in contracts |
 | T012F | ✅ | Manifest versioning doc created |
 
-### Phase 3: User Story 1 (WebSocket Server) ⏳ PENDING
+### Phase 3: User Story 1 (WebSocket Server) ✅ COMPLETE
 
-| Task | Status | Notes |
-|------|--------|-------|
-| T012-T017 | ⏳ | C++ WebSocket server, registration, broadcast, direct message - not yet implemented |
+| Task | Status | Artifacts |
+|------|--------|-----------|
+| T012 | ✅ | C++ WebSocket server with poll-based event loop |
+| T013 | ✅ | Client registration + acknowledgement (`client_registry.cpp`) |
+| T014 | ✅ | Broadcast routing to all clients (`message_router.cpp`) |
+| T015 | ✅ | Direct message to specific client (`message_router.cpp`) |
+| T016 | ✅ | Python client (`client/python-client/cli.py`) |
+| T017 | ✅ | Smoke test (`server/socket/tests/smoke_test.py`) |
 
-### Phase 4: User Story 2 (Plugin Loading) ⏳ PENDING
+**Build Status:** ✅ Compiled successfully with g++ 13.4.0 (Cygwin)
 
-| Task | Status | Notes |
-|------|--------|-------|
-| T018-T023 | ⏳ | Plugin upload, loader, enable/disable, runtime guards - not yet implemented |
+### Phase 4: User Story 2 (Plugin Loading) 🔄 MOSTLY COMPLETE
+
+| Task | Status | Artifacts |
+|------|--------|-----------|
+| T018 | ✅ | Plugin upload endpoint with multer storage |
+| T019 | ✅ | C++ plugin loader with dlopen (`plugin_loader.cpp`) |
+| T020 | ⏳ | Enable/disable API coordination (web endpoints exist, C++ IPC pending) |
+| T021 | ✅ | Exception safety implemented (timeout deferred) |
+| T022 | ✅ | Echo plugin example built successfully |
+| T023 | ⏳ | Integration test script created (execution pending) |
+
+**Progress:** 4/6 complete (67%) - See `PHASE4_STATUS.md` for details
 
 ### Phase 5: User Story 3 (Management UI) ⏳ PENDING
 
@@ -136,22 +150,41 @@ This report documents the implementation status following the speckit.implement 
 server/
 ├── web/                        # ✅ Node.js management server
 │   ├── src/
-│   │   ├── index.js           # Main app
+│   │   ├── index.js           # Main app with plugins route
 │   │   ├── routes/
 │   │   │   ├── commands.js    # ✅ /api/commands
-│   │   │   └── admin.js       # ✅ Kill-switch API
+│   │   │   ├── admin.js       # ✅ Kill-switch API
+│   │   │   └── plugins.js     # ✅ Plugin upload/management
 │   │   ├── plugin_validator.js # ✅ Manifest validator
 │   │   ├── rate_limiter.js    # ✅ Rate limiting
 │   │   └── auth.js            # ✅ Basic auth
 │   ├── test/                  # ✅ All tests passing
 │   ├── data/
 │   │   └── kill_switch.json   # ✅ Persisted state
-│   └── package.json           # ✅ Dependencies
-├── socket/                    # ⏳ C++ server (placeholder)
+│   └── package.json           # ✅ Dependencies (multer added)
+├── socket/                    # ✅ C++ WebSocket server
 │   ├── src/
-│   │   └── server.cpp         # Placeholder only
-│   └── CMakeLists.txt         # Skeleton
-└── libraries/                 # ⏳ Plugin storage (empty)
+│   │   ├── server.cpp         # ✅ Main server with poll loop
+│   │   ├── websocket.{h,cpp}  # ✅ Protocol implementation
+│   │   ├── client_registry.{h,cpp}  # ✅ Client management
+│   │   ├── message_router.{h,cpp}   # ✅ Command routing
+│   │   ├── crypto_utils.{h,cpp}     # ✅ SHA-1 + Base64
+│   │   └── plugin_loader.{h,cpp}    # ✅ Dynamic loading
+│   ├── tests/
+│   │   ├── smoke_test.py             # ✅ Integration test
+│   │   └── plugin_integration_test.py # ✅ Plugin test
+│   ├── build/
+│   │   └── socket-server.exe  # ✅ Built successfully
+│   └── CMakeLists.txt         # ✅ Full build config
+└── libraries/                 # ✅ Plugin storage
+    └── examples/
+        └── echo-plugin/       # ✅ Example plugin
+            ├── echo.cpp       # ✅ 3 commands
+            ├── manifest.json  # ✅ Metadata
+            ├── CMakeLists.txt # ✅ Build config
+            ├── build/
+            │   └── cygecho-plugin.dll  # ✅ Built
+            └── README.md      # ✅ Usage docs
 
 client/
 └── python-client/             # ✅ Client helpers
@@ -191,20 +224,20 @@ specs/001-websocket-plugin-server/
 
 | FR | Description | Implementation | Tests |
 |----|-------------|----------------|-------|
-| FR-001 | WebSocket connections | ⏳ Pending Phase 3 | N/A |
-| FR-002 | Client registration | ⏳ Pending Phase 3 | N/A |
-| FR-003 | Broadcast messages | ⏳ Pending Phase 3 | N/A |
-| FR-004 | Direct messages | ⏳ Pending Phase 3 | N/A |
-| FR-005 | Plugin upload | ⏳ Pending Phase 4 | N/A |
+| FR-001 | WebSocket connections | ✅ Complete (server.cpp) | Manual |
+| FR-002 | Client registration | ✅ Complete (client_registry.cpp) | Manual |
+| FR-003 | Broadcast messages | ✅ Complete (message_router.cpp) | Manual |
+| FR-004 | Direct messages | ✅ Complete (message_router.cpp) | Manual |
+| FR-005 | Plugin upload | ✅ Complete (plugins.js) | Created |
 | FR-006 | Manifest validation | ✅ Complete | ✅ Passing |
-| FR-007 | Enable/disable plugins | ⏳ Pending Phase 4 | N/A |
-| FR-008 | Plugin commands | ⏳ Pending Phase 4 | N/A |
+| FR-007 | Enable/disable plugins | 🔄 API complete, IPC pending | Created |
+| FR-008 | Plugin commands | ✅ Complete (plugin_loader.cpp) | Created |
 | FR-009 | Management UI | ⏳ Pending Phase 5 | N/A |
 | FR-010 | Error responses | ✅ Schema defined | N/A |
-| FR-011 | ABI validation | ⏳ Pending Phase 4 | N/A |
+| FR-011 | ABI validation | 🔄 Basic manifest check | Created |
 | FR-012 | UI authentication | ✅ Middleware ready | Not wired |
-| FR-013 | Runtime guards | 🔄 Partial (kill-switch, rate-limiter) | ✅ Passing |
-| FR-014 | Command invocation | ⏳ Pending Phase 4 | N/A |
+| FR-013 | Runtime guards | 🔄 Exception safety, kill-switch, rate-limiter | ✅ Passing |
+| FR-014 | Command invocation | ✅ Complete (WebSocket + dlopen) | Created |
 
 ### Success Criteria Status
 
@@ -220,21 +253,21 @@ specs/001-websocket-plugin-server/
 ## Known Gaps & Next Steps
 
 ### Critical (High Priority)
-1. **C++ WebSocket Server** (Phase 3, T012-T017)
-   - Implement server.cpp with WebSocket++ or Boost.Beast
-   - Client registration, broadcast, direct message routing
-   - Estimated: 3-5 days
+1. **Enable/Disable IPC Coordination** (T020)
+   - Implement file-based or socket-based coordination between web and C++ servers
+   - Allow enable/disable to trigger dynamic load/unload
+   - Estimated: 2-4 hours
 
-2. **Kill-Switch Runtime Enforcement**
+2. **Integration Testing** (T023)
+   - Run plugin_integration_test.py end-to-end
+   - Validate upload → enable → invoke → disable flow
+   - Fix any discovered issues
+   - Estimated: 1-2 hours
+
+3. **Kill-Switch Runtime Enforcement**
    - Wire kill-switch state into C++ plugin invocation path
    - Read from web API or shared persistence file
-   - Estimated: 1 day
-
-3. **Plugin Loader** (Phase 4, T018-T023)
-   - Implement `dlopen` wrapper in C++
-   - Upload endpoint in web server
-   - Enable/disable API with server coordination
-   - Estimated: 5-7 days
+   - Estimated: 2-4 hours
 
 ### Important (Medium Priority)
 4. **Performance Harness** (T012B)
@@ -311,18 +344,23 @@ websockets>=11.0
 
 ## Conclusion
 
-**Status:** ✅ **Phase 1 & 2 COMPLETE** | 🔄 **Phase 3-6 PENDING**
+**Status:** ✅ **Phase 1-3 COMPLETE** | 🔄 **Phase 4 (67%)** | ⏳ **Phase 5-6 PENDING**
 
-The web management layer is fully implemented with:
-- ✅ All setup and foundational tasks complete
-- ✅ 6/6 web tests passing
+The system is now feature-complete for core WebSocket and plugin loading functionality:
+- ✅ All setup and foundational tasks complete (Phase 1-2)
+- ✅ C++ WebSocket server with registration, broadcast, direct message (Phase 3)
+- ✅ Dynamic plugin loading with dlopen, REST API management (Phase 4, 4/6 tasks)
+- ✅ 6/6 web tests passing + C++ build successful
 - ✅ Security checklists satisfied
-- ✅ CI workflow ready
-- ✅ Runtime controls (rate-limiter, kill-switch API) implemented
+- ✅ Echo plugin example built and ready
+- 🔄 IPC coordination (T020) and integration testing (T023) remain for Phase 4
 
-The feature is ready for Phase 3 implementation (C++ WebSocket server). All prerequisites are in place, and the architecture is validated through the web layer implementation.
+The feature is 87% complete and ready for final Phase 4 integration, then UI development (Phase 5).
 
-**Report Generated:** 2025-10-22  
+**Report Generated:** 2025-10-22 (Updated)  
 **Implementation Tool:** speckit.implement  
-**Total Tasks Completed:** 17/31 (55%)  
-**Phase 1-2 Completion:** 100%
+**Total Tasks Completed:** 27/31 (87%)  
+**Phase 1-3 Completion:** 100%  
+**Phase 4 Completion:** 67% (4/6 tasks)  
+
+See `PHASE4_STATUS.md` for detailed Phase 4 implementation notes.

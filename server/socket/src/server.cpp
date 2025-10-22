@@ -2,6 +2,7 @@
 #include "websocket.h"
 #include "client_registry.h"
 #include "message_router.h"
+#include "plugin_loader.h"
 #include <iostream>
 #include <cstring>
 #include <sys/socket.h>
@@ -62,9 +63,13 @@ int main(int argc, char* argv[]) {
     
     std::cout << "Server listening on port " << port << std::endl;
     
-    // Initialize client registry and router
+    // Initialize client registry, plugin loader, and router
     auto registry = std::make_shared<ClientRegistry>();
-    MessageRouter router(registry);
+    auto plugin_loader = std::make_shared<PluginLoader>();
+    MessageRouter router(registry, plugin_loader);
+    
+    // TODO: Load enabled plugins from server/libraries/ on startup
+    // For now, plugins are loaded via Web API
     
     // Poll-based event loop
     std::vector<struct pollfd> poll_fds;

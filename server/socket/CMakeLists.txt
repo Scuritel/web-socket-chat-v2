@@ -15,10 +15,11 @@ add_executable(socket-server
     src/client_registry.cpp
     src/message_router.cpp
     src/crypto_utils.cpp
+    src/plugin_loader.cpp
 )
 
-# Link pthread
-target_link_libraries(socket-server pthread)
+# Link pthread and dl (for dynamic loading)
+target_link_libraries(socket-server pthread dl)
 
 # Install target
 install(TARGETS socket-server DESTINATION bin)

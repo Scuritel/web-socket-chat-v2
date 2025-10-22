@@ -3,12 +3,14 @@
 #define MESSAGE_ROUTER_H
 
 #include "client_registry.h"
+#include "plugin_loader.h"
 #include <string>
 #include <memory>
 
 class MessageRouter {
 public:
-    explicit MessageRouter(std::shared_ptr<ClientRegistry> registry);
+    explicit MessageRouter(std::shared_ptr<ClientRegistry> registry,
+                          std::shared_ptr<PluginLoader> plugin_loader);
     
     // Route message to appropriate handler based on command
     std::string route_message(int sender_fd, const std::string& message_json);
@@ -26,9 +28,15 @@ public:
     
     // Handle help/commands request
     std::string handle_help();
+    
+    // Handle plugin command
+    std::string handle_plugin_command(int sender_fd, const std::string& plugin_id,
+                                     const std::string& command,
+                                     const std::string& params);
 
 private:
     std::shared_ptr<ClientRegistry> registry_;
+    std::shared_ptr<PluginLoader> plugin_loader_;
     
     // Helper to send message to specific client
     bool send_to_client(int socket_fd, const std::string& message);

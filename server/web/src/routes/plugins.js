@@ -1,0 +1,271 @@
+// Plugin upload and management endpoints
+const express = require('express');
+const multer = require('multer');
+const path = require('path');
+const fs = require('fs').promises;
+const { validateManifest } = require('../plugin_validator');
+
+const router = express.Router();
+
+// Configure multer for plugin uploads
+const storage = multer.diskStorage({
+  destination: async (req, file, cb) => {
+    const uploadDir = path.join(__dirname, '../../../libraries/uploads');
+    await fs.mkdir(uploadDir, { recursive: true });
+    cb(null, uploadDir);
+  },
+  filename: (req, file, cb) => {
+    cb(null, `${Date.now()}-${file.originalname}`);
+  }
+});
+
+const upload = multer({
+  storage: storage,
+  fileFilter: (req, file, cb) => {
+    // Accept .so files and manifest.json
+    if (file.originalname.endsWith('.so') || file.originalname === 'manifest.json') {
+      cb(null, true);
+    } else {
+      cb(new Error('Only .so and manifest.json files allowed'));
+    }
+  },
+  limits: {
+    fileSize: 50 * 1024 * 1024 // 50MB limit
+  }
+});
+
+// Upload plugin (.so + manifest.json)
+router.post('/upload', upload.fields([
+  { name: 'plugin', maxCount: 1 },
+  { name: 'manifest', maxCount: 1 }
+]), async (req, res) => {
+  try {
+    if (!req.files || !req.files.plugin || !req.files.manifest) {
+      return res.status(400).json({
+        error: 'Both plugin (.so) and manifest.json required'
+      });
+    }
+
+    const pluginFile = req.files.plugin[0];
+    const manifestFile = req.files.manifest[0];
+
+    // Read and validate manifest
+    const manifestContent = await fs.readFile(manifestFile.path, 'utf-8');
+    const manifest = JSON.parse(manifestContent);
+    
+    const validation = validateManifest(manifest);
+    if (!validation.valid) {
+      // Clean up uploaded files
+      await fs.unlink(pluginFile.path);
+      await fs.unlink(manifestFile.path);
+      
+      return res.status(400).json({
+        error: 'Invalid manifest',
+        details: validation.errors
+      });
+    }
+
+    // Generate plugin ID from manifest
+    const pluginId = manifest.plugin_id || 
+                    `${manifest.plugin_name}-${manifest.plugin_version}`.toLowerCase()
+                      .replace(/[^a-z0-9-]/g, '-');
+
+    // Create plugin directory
+    const pluginDir = path.join(__dirname, '../../../libraries', pluginId);
+    await fs.mkdir(pluginDir, { recursive: true });
+
+    // Move files to plugin directory
+    const pluginPath = path.join(pluginDir, 'plugin.so');
+    const manifestPath = path.join(pluginDir, 'manifest.json');
+
+    await fs.rename(pluginFile.path, pluginPath);
+    await fs.rename(manifestFile.path, manifestPath);
+
+    // Save plugin metadata
+    const metadata = {
+      plugin_id: pluginId,
+      plugin_name: manifest.plugin_name,
+      plugin_version: manifest.plugin_version,
+      uploaded_at: new Date().toISOString(),
+      uploader_ip: req.ip,
+      status: 'uploaded',
+      path: pluginDir
+    };
+
+    const metadataPath = path.join(pluginDir, 'metadata.json');
+    await fs.writeFile(metadataPath, JSON.stringify(metadata, null, 2));
+
+    res.json({
+      status: 'ok',
+      plugin_id: pluginId,
+      message: 'Plugin uploaded successfully'
+    });
+
+  } catch (error) {
+    console.error('Upload error:', error);
+    res.status(500).json({
+      error: 'Upload failed',
+      message: error.message
+    });
+  }
+});
+
+// List all plugins
+router.get('/', async (req, res) => {
+  try {
+    const librariesDir = path.join(__dirname, '../../../libraries');
+    
+    try {
+      await fs.access(librariesDir);
+    } catch {
+      return res.json({ plugins: [] });
+    }
+
+    const entries = await fs.readdir(librariesDir, { withFileTypes: true });
+    const plugins = [];
+
+    for (const entry of entries) {
+      if (entry.isDirectory() && entry.name !== 'examples' && entry.name !== 'uploads') {
+        const metadataPath = path.join(librariesDir, entry.name, 'metadata.json');
+        
+        try {
+          const metadata = await fs.readFile(metadataPath, 'utf-8');
+          plugins.push(JSON.parse(metadata));
+        } catch {
+          // Skip if metadata doesn't exist
+        }
+      }
+    }
+
+    res.json({ plugins });
+
+  } catch (error) {
+    console.error('List error:', error);
+    res.status(500).json({
+      error: 'Failed to list plugins',
+      message: error.message
+    });
+  }
+});
+
+// Get plugin details
+router.get('/:pluginId', async (req, res) => {
+  try {
+    const { pluginId } = req.params;
+    const pluginDir = path.join(__dirname, '../../../libraries', pluginId);
+    const metadataPath = path.join(pluginDir, 'metadata.json');
+
+    const metadata = await fs.readFile(metadataPath, 'utf-8');
+    const manifestPath = path.join(pluginDir, 'manifest.json');
+    const manifest = await fs.readFile(manifestPath, 'utf-8');
+
+    res.json({
+      metadata: JSON.parse(metadata),
+      manifest: JSON.parse(manifest)
+    });
+
+  } catch (error) {
+    res.status(404).json({
+      error: 'Plugin not found',
+      message: error.message
+    });
+  }
+});
+
+// Enable plugin
+router.post('/:pluginId/enable', async (req, res) => {
+  try {
+    const { pluginId } = req.params;
+    const pluginDir = path.join(__dirname, '../../../libraries', pluginId);
+    const metadataPath = path.join(pluginDir, 'metadata.json');
+
+    const metadataContent = await fs.readFile(metadataPath, 'utf-8');
+    const metadata = JSON.parse(metadataContent);
+
+    metadata.status = 'enabled';
+    metadata.enabled_at = new Date().toISOString();
+
+    await fs.writeFile(metadataPath, JSON.stringify(metadata, null, 2));
+
+    // TODO: Notify C++ server to load plugin
+
+    res.json({
+      status: 'ok',
+      message: 'Plugin enabled',
+      plugin_id: pluginId
+    });
+
+  } catch (error) {
+    res.status(500).json({
+      error: 'Failed to enable plugin',
+      message: error.message
+    });
+  }
+});
+
+// Disable plugin
+router.post('/:pluginId/disable', async (req, res) => {
+  try {
+    const { pluginId } = req.params;
+    const pluginDir = path.join(__dirname, '../../../libraries', pluginId);
+    const metadataPath = path.join(pluginDir, 'metadata.json');
+
+    const metadataContent = await fs.readFile(metadataPath, 'utf-8');
+    const metadata = JSON.parse(metadataContent);
+
+    metadata.status = 'disabled';
+    metadata.disabled_at = new Date().toISOString();
+
+    await fs.writeFile(metadataPath, JSON.stringify(metadata, null, 2));
+
+    // TODO: Notify C++ server to unload plugin
+
+    res.json({
+      status: 'ok',
+      message: 'Plugin disabled',
+      plugin_id: pluginId
+    });
+
+  } catch (error) {
+    res.status(500).json({
+      error: 'Failed to disable plugin',
+      message: error.message
+    });
+  }
+});
+
+// Remove plugin
+router.delete('/:pluginId', async (req, res) => {
+  try {
+    const { pluginId } = req.params;
+    const pluginDir = path.join(__dirname, '../../../libraries', pluginId);
+
+    // Check if plugin is enabled
+    const metadataPath = path.join(pluginDir, 'metadata.json');
+    const metadataContent = await fs.readFile(metadataPath, 'utf-8');
+    const metadata = JSON.parse(metadataContent);
+
+    if (metadata.status === 'enabled') {
+      return res.status(400).json({
+        error: 'Plugin must be disabled before removal'
+      });
+    }
+
+    // Remove plugin directory
+    await fs.rm(pluginDir, { recursive: true, force: true });
+
+    res.json({
+      status: 'ok',
+      message: 'Plugin removed',
+      plugin_id: pluginId
+    });
+
+  } catch (error) {
+    res.status(500).json({
+      error: 'Failed to remove plugin',
+      message: error.message
+    });
+  }
+});
+
+module.exports = router;

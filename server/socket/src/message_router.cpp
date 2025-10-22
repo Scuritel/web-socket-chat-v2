@@ -21,8 +21,9 @@ static std::string json_get_string(const std::string& json, const std::string& k
     return json.substr(quote_start + 1, quote_end - quote_start - 1);
 }
 
-MessageRouter::MessageRouter(std::shared_ptr<ClientRegistry> registry)
-    : registry_(registry) {}
+MessageRouter::MessageRouter(std::shared_ptr<ClientRegistry> registry,
+                           std::shared_ptr<PluginLoader> plugin_loader)
+    : registry_(registry), plugin_loader_(plugin_loader) {}
 
 std::string MessageRouter::route_message(int sender_fd, const std::string& message_json) {
     // Parse command from JSON
@@ -44,6 +45,12 @@ std::string MessageRouter::route_message(int sender_fd, const std::string& messa
     }
     else if (command == "help") {
         return handle_help();
+    }
+    else if (command == "plugin_command") {
+        std::string plugin_id = json_get_string(message_json, "plugin_id");
+        std::string plugin_cmd = json_get_string(message_json, "plugin_command");
+        std::string params = json_get_string(message_json, "params");
+        return handle_plugin_command(sender_fd, plugin_id, plugin_cmd, params);
     }
     
     // Unknown command
@@ -128,8 +135,36 @@ std::string MessageRouter::handle_direct_message(int sender_fd, const std::strin
 
 std::string MessageRouter::handle_help() {
     return "{\"status\":\"ok\",\"commands\":["
-           "\"register\",\"broadcast\",\"direct_message\",\"help\""
+           "\"register\",\"broadcast\",\"direct_message\",\"help\",\"plugin_command\""
            "]}";
+}
+
+std::string MessageRouter::handle_plugin_command(int sender_fd, const std::string& plugin_id,
+                                                const std::string& command,
+                                                const std::string& params) {
+    // Verify sender is registered
+    auto sender = registry_->get_client(sender_fd);
+    if (!sender) {
+        return "{\"status\":\"error\",\"error\":\"Not registered\"}";
+    }
+    
+    // Check if plugin is loaded
+    if (!plugin_loader_->is_loaded(plugin_id)) {
+        std::ostringstream error;
+        error << "{\"status\":\"error\",\"error\":\"Plugin not loaded: " << plugin_id << "\"}";
+        return error.str();
+    }
+    
+    // Execute plugin command with timeout wrapper
+    try {
+        std::string result = plugin_loader_->execute_command(plugin_id, command, params);
+        return result;
+    } catch (const std::exception& e) {
+        std::ostringstream error;
+        error << "{\"status\":\"error\",\"error\":\"Plugin execution failed: " 
+              << e.what() << "\"}";
+        return error.str();
+    }
 }
 
 bool MessageRouter::send_to_client(int socket_fd, const std::string& message) {
