@@ -187,7 +187,9 @@ router.post('/:pluginId/enable', async (req, res) => {
 
     await fs.writeFile(metadataPath, JSON.stringify(metadata, null, 2));
 
-    // TODO: Notify C++ server to load plugin
+    // Create .enabled flag file for C++ server to detect
+    const enabledFlagPath = path.join(pluginDir, '.enabled');
+    await fs.writeFile(enabledFlagPath, new Date().toISOString());
 
     res.json({
       status: 'ok',
@@ -217,6 +219,14 @@ router.post('/:pluginId/disable', async (req, res) => {
     metadata.disabled_at = new Date().toISOString();
 
     await fs.writeFile(metadataPath, JSON.stringify(metadata, null, 2));
+
+    // Remove .enabled flag file to signal C++ server to unload
+    const enabledFlagPath = path.join(pluginDir, '.enabled');
+    try {
+      await fs.unlink(enabledFlagPath);
+    } catch (err) {
+      // Flag file might not exist, that's okay
+    }
 
     // TODO: Notify C++ server to unload plugin
 

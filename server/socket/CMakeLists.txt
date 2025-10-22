@@ -16,6 +16,7 @@ add_executable(socket-server
     src/message_router.cpp
     src/crypto_utils.cpp
     src/plugin_loader.cpp
+    src/plugin_manager.cpp
 )
 
 # Link pthread and dl (for dynamic loading)

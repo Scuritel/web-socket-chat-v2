@@ -3,6 +3,7 @@
 #include "client_registry.h"
 #include "message_router.h"
 #include "plugin_loader.h"
+#include "plugin_manager.h"
 #include <iostream>
 #include <cstring>
 #include <sys/socket.h>
@@ -12,6 +13,7 @@
 #include <poll.h>
 #include <vector>
 #include <algorithm>
+#include <filesystem>
 
 constexpr int DEFAULT_PORT = 9000;
 constexpr int MAX_CLIENTS = 100;
@@ -68,8 +70,11 @@ int main(int argc, char* argv[]) {
     auto plugin_loader = std::make_shared<PluginLoader>();
     MessageRouter router(registry, plugin_loader);
     
-    // TODO: Load enabled plugins from server/libraries/ on startup
-    // For now, plugins are loaded via Web API
+    // Initialize plugin manager and start monitoring for enable/disable changes
+    std::string libraries_path = "../libraries";
+    auto plugin_manager = std::make_shared<PluginManager>(plugin_loader, libraries_path);
+    plugin_manager->start_monitoring();
+    std::cout << "Plugin manager started (monitoring " << libraries_path << ")" << std::endl;
     
     // Poll-based event loop
     std::vector<struct pollfd> poll_fds;
