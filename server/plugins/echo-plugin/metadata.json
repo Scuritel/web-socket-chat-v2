@@ -6,5 +6,6 @@
   "uploader_ip": "::1",
   "status": "enabled",
   "path": "C:\\Users\\Scuritel\\Documents\\Work\\web-socket-chat-v2\\server\\plugins\\echo-plugin",
-  "enabled_at": "2025-10-22T08:26:46.484Z"
+  "enabled_at": "2025-10-22T08:59:44.169Z",
+  "disabled_at": "2025-10-22T08:59:43.059Z"
 }

@@ -74,7 +74,7 @@ int main(int argc, char* argv[]) {
     MessageRouter router(registry, plugin_loader);
     
     // Initialize plugin manager and start monitoring for enable/disable changes
-    std::string plugins_path = "../plugins";
+    std::string plugins_path = "../../plugins";
     auto plugin_manager = std::make_shared<PluginManager>(plugin_loader, plugins_path);
     plugin_manager->start_monitoring();
     std::cout << "Plugin manager started (monitoring " << plugins_path << ")" << std::endl;

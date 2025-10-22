@@ -38,27 +38,52 @@ bool PluginLoader::load_manifest(const std::string& manifest_path,
     
     // Extract command names (simple parsing)
     size_t bracket = content.find("[", commands_pos);
-    size_t end_bracket = content.find("]", bracket);
+    if (bracket == std::string::npos) {
+        return false;
+    }
     
-    if (bracket == std::string::npos || end_bracket == std::string::npos) {
+    // Find the matching closing bracket for the commands array
+    // Need to count nested brackets
+    size_t end_bracket = bracket + 1;
+    int bracket_count = 1;
+    while (end_bracket < content.length() && bracket_count > 0) {
+        if (content[end_bracket] == '[') {
+            bracket_count++;
+        } else if (content[end_bracket] == ']') {
+            bracket_count--;
+        }
+        if (bracket_count > 0) {
+            end_bracket++;
+        }
+    }
+    
+    if (bracket_count != 0) {
+        std::cerr << "Mismatched brackets in commands array" << std::endl;
         return false;
     }
     
     std::string commands_section = content.substr(bracket + 1, end_bracket - bracket - 1);
     
     // Parse each command object for "name" field
+    // Use "name": pattern to avoid matching "plugin_name", "command_name", etc.
     size_t pos = 0;
-    while ((pos = commands_section.find("\"name\"", pos)) != std::string::npos) {
-        size_t colon = commands_section.find(":", pos);
-        size_t quote1 = commands_section.find("\"", colon + 1);
+    while ((pos = commands_section.find("\"name\":", pos)) != std::string::npos) {
+        size_t colon = pos + 7;  // Position after "name":
+        // Skip whitespace
+        while (colon < commands_section.length() && 
+               (commands_section[colon] == ' ' || commands_section[colon] == '\t')) {
+            colon++;
+        }
+        size_t quote1 = commands_section.find("\"", colon);
         size_t quote2 = commands_section.find("\"", quote1 + 1);
         
         if (quote1 != std::string::npos && quote2 != std::string::npos) {
             std::string cmd_name = commands_section.substr(quote1 + 1, quote2 - quote1 - 1);
             commands.push_back(cmd_name);
+            pos = quote2 + 1;
+        } else {
+            break;
         }
-        
-        pos = quote2 + 1;
     }
     
     return !commands.empty();

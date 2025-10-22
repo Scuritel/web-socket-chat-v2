@@ -4,23 +4,41 @@
 #include "kill_switch.h"
 #include "logger.h"
 #include <sstream>
+#include <iostream>
 #include <sys/socket.h>
 #include <unistd.h>
 
 // Simple JSON parser helpers (minimal implementation)
 static std::string json_get_string(const std::string& json, const std::string& key) {
-    size_t key_pos = json.find("\"" + key + "\"");
+    // Look for "key": pattern to avoid matching key name in values
+    std::string pattern = "\"" + key + "\":";
+    size_t key_pos = json.find(pattern);
     if (key_pos == std::string::npos) return "";
     
-    size_t colon = json.find(":", key_pos);
-    size_t quote_start = json.find("\"", colon);
-    size_t quote_end = json.find("\"", quote_start + 1);
-    
-    if (quote_start == std::string::npos || quote_end == std::string::npos) {
-        return "";
+    size_t colon = key_pos + pattern.length();
+    // Skip whitespace after colon
+    while (colon < json.length() && (json[colon] == ' ' || json[colon] == '\t')) {
+        colon++;
     }
     
-    return json.substr(quote_start + 1, quote_end - quote_start - 1);
+    size_t quote_start = json.find("\"", colon);
+    if (quote_start == std::string::npos) return "";
+    
+    // Find the closing quote, handling escaped quotes
+    size_t pos = quote_start + 1;
+    while (pos < json.length()) {
+        if (json[pos] == '\\' && pos + 1 < json.length()) {
+            // Skip escaped character
+            pos += 2;
+        } else if (json[pos] == '"') {
+            // Found unescaped closing quote
+            return json.substr(quote_start + 1, pos - quote_start - 1);
+        } else {
+            pos++;
+        }
+    }
+    
+    return "";  // No closing quote found
 }
 
 MessageRouter::MessageRouter(std::shared_ptr<ClientRegistry> registry,

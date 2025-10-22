@@ -78,19 +78,27 @@ void PluginManager::scan_plugins() {
                 // Plugin should be enabled but isn't loaded -> load it
                 std::string plugin_path = entry.path().string() + "/" + "lib" + plugin_id;
                 
-                // Try common extensions
+                // Try common extensions and naming conventions
                 std::vector<std::string> extensions = {".so", ".dll", ".dylib"};
                 std::string actual_plugin_path;
                 
                 for (const auto& ext : extensions) {
+                    // Try: lib<plugin-id>.so
                     std::string test_path = plugin_path + ext;
                     if (fs::exists(test_path)) {
                         actual_plugin_path = test_path;
                         break;
                     }
                     
-                    // Also try with 'cyg' prefix (Cygwin convention)
+                    // Try: cyg<plugin-id>.dll (Cygwin convention)
                     test_path = entry.path().string() + "/cyg" + plugin_id + ext;
+                    if (fs::exists(test_path)) {
+                        actual_plugin_path = test_path;
+                        break;
+                    }
+                    
+                    // Try: plugin.so / plugin.dll (uploaded via web interface)
+                    test_path = entry.path().string() + "/plugin" + ext;
                     if (fs::exists(test_path)) {
                         actual_plugin_path = test_path;
                         break;
@@ -109,7 +117,7 @@ void PluginManager::scan_plugins() {
                     continue;
                 }
                 
-                std::cout << "Loading plugin: " << plugin_id << std::endl;
+                std::cout << "Loading plugin: " << plugin_id << " from " << actual_plugin_path << std::endl;
                 bool success = loader_->load_plugin(plugin_id, actual_plugin_path, manifest_path);
                 
                 if (success) {

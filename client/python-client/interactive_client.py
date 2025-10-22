@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 Interactive WebSocket Client for Plugin Server
-Provides a REPL interface for connecting and sending commands
+Provides a REPL interface for testing and sending commands
 """
 
 import argparse
@@ -27,6 +27,7 @@ class InteractiveClient:
         self.listener_task: Optional[asyncio.Task] = None
         self.keepalive_task: Optional[asyncio.Task] = None
         self.intentional_close = False  # Track if user requested close
+        self.plugin_commands = {}  # Maps command name to (plugin_id, command_name)
 
     async def connect(self):
         """Connect to the WebSocket server"""
@@ -184,8 +185,15 @@ class InteractiveClient:
         response = await self.send_command(command)
 
         if response.get("status") == "ok":
-            print("✅ Plugin response:")
-            print(json.dumps(response, indent=2))
+            # Print the actual result from the plugin
+            if "message" in response:
+                print(f"✅ {response['message']}")
+            elif "result" in response:
+                print(f"✅ {response['result']}")
+            else:
+                # Fallback to full response if no message/result field
+                print("✅ Plugin response:")
+                print(json.dumps(response, indent=2))
         else:
             print(f"❌ Plugin command failed: {response.get('error')}")
 
@@ -199,7 +207,41 @@ class InteractiveClient:
             for cmd in response["commands"]:
                 print(f"  • {cmd}")
 
+        # Load plugin commands for shortcuts
+        await self.load_plugin_commands()
+
+        if self.plugin_commands:
+            print("\n🔌 Available plugin commands:")
+            for cmd_name, (plugin_id, _) in self.plugin_commands.items():
+                print(f"  • /{cmd_name} - from {plugin_id}")
+
         self.print_client_help()
+
+    async def load_plugin_commands(self):
+        """Load available plugin commands from the management API"""
+        try:
+            # Get plugins from management API
+            import aiohttp
+
+            async with aiohttp.ClientSession() as session:
+                # Try to get plugins list
+                async with session.get(f"http://{self.host}:3000/api/plugins") as resp:
+                    if resp.status == 200:
+                        data = await resp.json()
+                        plugins = data.get("plugins", [])
+
+                        # Build command shortcuts map
+                        self.plugin_commands = {}
+                        for plugin in plugins:
+                            if plugin.get("enabled"):
+                                plugin_id = plugin.get("id")
+                                commands = plugin.get("commands", [])
+                                for cmd in commands:
+                                    # Map command name to (plugin_id, command_name)
+                                    self.plugin_commands[cmd] = (plugin_id, cmd)
+        except Exception:
+            # Silently fail - plugin commands just won't be available as shortcuts
+            pass
 
     def print_client_help(self):
         """Print client command help"""
@@ -254,6 +296,9 @@ class InteractiveClient:
 
         if not await self.connect():
             return
+
+        # Load plugin commands for shortcuts
+        await self.load_plugin_commands()
 
         print("\nType /help to see available commands")
         print("Type /quit to exit\n")
@@ -316,8 +361,24 @@ class InteractiveClient:
                         self.show_status()
 
                     else:
-                        print(f"❌ Unknown command: {command}")
-                        print("   Type /help for available commands")
+                        # Check if it's a plugin command shortcut (e.g., /echo)
+                        cmd_name = command[1:] if command.startswith("/") else command
+                        if cmd_name in self.plugin_commands:
+                            plugin_id, plugin_cmd = self.plugin_commands[cmd_name]
+                            # Parse args as JSON params
+                            params = "{}"
+                            if args:
+                                # Try to parse as JSON, if fails, wrap in message field
+                                try:
+                                    json.loads(args)
+                                    params = args
+                                except json.JSONDecodeError:
+                                    # Treat as simple message string
+                                    params = json.dumps({"message": args})
+                            await self.plugin_command(plugin_id, plugin_cmd, params)
+                        else:
+                            print(f"❌ Unknown command: {command}")
+                            print("   Type /help for available commands")
 
                 except KeyboardInterrupt:
                     print("\n👋 Goodbye!")

@@ -9,6 +9,9 @@ add_library(echo-plugin SHARED
     echo.cpp
 )
 
+# Export all symbols by default
+set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -fvisibility=default")
+
 # Set output directory
 set_target_properties(echo-plugin PROPERTIES
     LIBRARY_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
