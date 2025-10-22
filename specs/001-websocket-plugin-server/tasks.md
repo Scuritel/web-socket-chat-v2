@@ -14,12 +14,19 @@ Generated: 2025-10-22
 
 ## Phase 2 — Foundational (blocking prerequisites)
 
-- [ ] T006 Create OpenAPI contract stub for management endpoints (plugins upload, enable/disable, list) and `/api/commands` (if not present) - `specs/001-websocket-plugin-server/contracts/openapi.yaml`
+- [ ] T006 Review and extend existing `contracts/openapi.yaml` to include `/api/commands`, plugin lifecycle endpoints (upload/enable/disable/remove), and reference `contracts/commands.json` and `contracts/error_schema.json` - `specs/001-websocket-plugin-server/contracts/openapi.yaml`
 - [ ] T007 [P] Add manifest JSON schema file `specs/001-websocket-plugin-server/contracts/manifest_schema.json` and example valid/invalid manifests (used by validator) - `specs/001-websocket-plugin-server/contracts/manifest_schema.json`
 - [ ] T008 Implement server-side plugin validator module (Node.js) that validates manifest against schema on upload and stores manifest metadata - `server/web/src/plugin_validator.js`
 - [ ] T009 Implement basic management UI auth middleware (HTTP Basic) and configuration via env in `server/web/src/auth.js` - `server/web/src/auth.js`
 - [ ] T010 [P] Create `specs/001-websocket-plugin-server/contracts/plugin_context.json` describing the invocation context passed to plugins (client_id, message, timestamp, connection metadata) - `specs/001-websocket-plugin-server/contracts/plugin_context.json`
 - [ ] T011 [P] Create tests for manifest validation (unit): example valid manifest accepted, invalid manifests rejected - `server/web/tests/manifest_validation.test.js`
+
+ - [ ] T012A Integrate `specs/001-websocket-plugin-server/contracts/commands.json` into `openapi.yaml` and implement `/api/commands` endpoint in `server/web/src/routes/commands.js`; update client help usage - `specs/001-websocket-plugin-server/contracts/commands.json`
+ - [ ] T012B Create a lightweight performance harness and test script to validate SC-001 (p95 <= 250ms at <=50 clients) and add a perf-smoke CI job template - `specs/001-websocket-plugin-server/tests/perf/`
+ - [ ] T012C Define and implement server rate-limiting policy for plugin commands (token-bucket or leaky-bucket), enforce per-client limits, and add tests - `server/socket/src/rate_limiter.cpp` & `server/web/src/rate_limiter.js`
+ - [ ] T012D Add CI pipeline tasks: lint, unit tests, and perf smoke job templates (GitHub Actions workflow) - `.github/workflows/ci.yml`
+ - [ ] T012E Add error schema file `specs/001-websocket-plugin-server/contracts/error_schema.json` and reference it from `openapi.yaml` - `specs/001-websocket-plugin-server/contracts/error_schema.json`
+ - [ ] T012F Create `specs/001-websocket-plugin-server/contracts/manifest_versioning.md` describing manifest_version compatibility policy and upgrade strategy - `specs/001-websocket-plugin-server/contracts/manifest_versioning.md`
 
 ## Phase 3 — User Story 1 (US1) P1: Basic messaging & client registration
 Goal: Provide WebSocket server, client registration, broadcast and direct message flows.
