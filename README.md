@@ -1,0 +1,489 @@
+# WebSocket Plugin Server
+
+A high-performance, real-time messaging system with dynamic plugin loading capabilities. Built with C++ (WebSocket server) and Node.js (management API), this system allows you to extend functionality without server restarts.
+
+[![Build Status](https://img.shields.io/badge/build-passing-brightgreen)]()
+[![License](https://img.shields.io/badge/license-MIT-blue)]()
+
+## 🚀 Quick Start
+
+Get the server running in **5 minutes**:
+
+### Prerequisites
+
+- **C++ Compiler:** g++ 7+ or clang++ 5+ with C++17 support
+- **CMake:** 3.15 or higher
+- **Node.js:** 18+ with npm
+- **Operating System:** Linux, macOS, or Windows with Cygwin
+
+### 1. Clone the Repository
+
+```bash
+git clone <repository-url>
+cd web-socket-chat-v2
+```
+
+### 2. Build the C++ WebSocket Server
+
+```bash
+cd server/socket
+mkdir build && cd build
+cmake ..
+make
+
+# Verify build
+./socket-server --help
+```
+
+Expected output: Server starts without errors.
+
+### 3. Install Web Server Dependencies
+
+```bash
+cd ../../web
+npm install
+
+# Run tests to verify
+npm test
+```
+
+Expected output: `6 passing`
+
+### 4. Configure Environment
+
+Create `server/web/.env`:
+
+```env
+# Server configuration
+PORT=3000
+NODE_ENV=development
+
+# Authentication (CHANGE THESE!)
+ADMIN_USERNAME=admin
+ADMIN_PASSWORD=your_secure_password_here
+
+# File upload limits
+MAX_PLUGIN_SIZE_MB=50
+```
+
+### 5. Start the Servers
+
+**Terminal 1 - WebSocket Server:**
+```bash
+cd server/socket/build
+./socket-server --port 9000
+```
+
+**Terminal 2 - Management API:**
+```bash
+cd server/web
+npm start
+```
+
+### 6. Access the Management UI
+
+Open your browser to: **http://localhost:3000/pages/plugins/**
+
+- **Username:** `admin`
+- **Password:** (the password you set in `.env`)
+
+You should see the plugin management interface!
+
+---
+
+## 📋 What You Can Do Now
+
+### Upload a Plugin
+
+1. Navigate to the management UI
+2. Click "Upload Plugin"
+3. Select the example plugin:
+   - Binary: `server/libraries/examples/echo-plugin/build/cygecho-plugin.dll` (or `.so` on Linux)
+   - Manifest: `server/libraries/examples/echo-plugin/manifest.json`
+4. Click "Upload"
+
+### Enable and Test a Plugin
+
+1. Click "Enable" on the uploaded plugin
+2. Wait 2 seconds for the plugin to load
+3. Connect with a client (see [Testing with Python Client](#testing-with-python-client))
+
+### Testing with Python Client
+
+```bash
+cd client/python-client
+pip install -r requirements.txt
+
+# Connect and register
+python cli.py --command register --client-id test-client
+
+# Invoke plugin command
+python cli.py --command plugin_command --plugin-id echo-plugin --plugin-command echo --params '{"message":"Hello!"}'
+```
+
+---
+
+## 🏗️ Architecture
+
+```
+┌─────────────────────┐
+│  Management UI      │  Browser (http://localhost:3000)
+│  (HTML/CSS/JS)      │
+└──────────┬──────────┘
+           │ HTTP/REST
+           ▼
+┌─────────────────────┐
+│  Node.js Web API    │  Port 3000
+│  • Plugin Upload    │
+│  • Enable/Disable   │
+│  • Kill-Switch      │
+└──────────┬──────────┘
+           │ File-based IPC
+           │ (.enabled flags)
+           ▼
+┌─────────────────────┐
+│  C++ WebSocket      │  Port 9000
+│  • Client Registry  │
+│  • Message Router   │
+│  • Plugin Loader    │
+└──────────┬──────────┘
+           │ WebSocket
+           ▼
+┌─────────────────────┐
+│  Client Apps        │
+│  (Python/JS/etc)    │
+└─────────────────────┘
+```
+
+---
+
+## 🔌 Plugin System
+
+### How Plugins Work
+
+1. **Upload:** Admin uploads a compiled plugin (`.so`, `.dll`, or `.dylib`) with a `manifest.json`
+2. **Enable:** Admin enables the plugin via UI
+3. **Load:** C++ server detects `.enabled` flag and loads the plugin (within 2 seconds)
+4. **Invoke:** Clients send `plugin_command` messages to execute plugin functions
+5. **Disable:** Admin disables, server unloads plugin dynamically
+
+### Creating Your Own Plugin
+
+```cpp
+// my_plugin.cpp
+extern "C" const char* cmd_greet(const char* context) {
+    return "{\"status\":\"ok\",\"result\":\"Hello from my plugin!\"}";
+}
+```
+
+**manifest.json:**
+```json
+{
+  "manifest_version": "1.0",
+  "plugin_id": "my-plugin",
+  "plugin_name": "My First Plugin",
+  "plugin_version": "1.0.0",
+  "commands": [
+    {
+      "name": "greet",
+      "description": "Returns a greeting"
+    }
+  ]
+}
+```
+
+**Build:**
+```bash
+g++ -shared -fPIC -o my_plugin.so my_plugin.cpp
+```
+
+See `server/libraries/examples/echo-plugin/` for a complete example.
+
+---
+
+## 📚 Documentation
+
+### For Operators
+- **[Operator Guide](specs/001-websocket-plugin-server/OPERATOR_GUIDE.md)** - Complete deployment, monitoring, and troubleshooting guide (1000+ lines)
+- **[Integration Testing](specs/001-websocket-plugin-server/INTEGRATION_TEST_GUIDE.md)** - End-to-end test procedures
+
+### For Developers
+- **[Feature Specification](specs/001-websocket-plugin-server/spec.md)** - Business requirements
+- **[Technical Plan](specs/001-websocket-plugin-server/plan.md)** - Architecture and design
+- **[API Contracts](specs/001-websocket-plugin-server/contracts/)** - OpenAPI specs, schemas
+- **[Data Model](specs/001-websocket-plugin-server/data-model.md)** - Entity relationships
+
+### For Contributors
+- **[Tasks](specs/001-websocket-plugin-server/tasks.md)** - Implementation task breakdown
+- **[Changelog](specs/001-websocket-plugin-server/CHANGELOG.md)** - Development history
+
+---
+
+## 🔐 Security
+
+### Authentication
+
+Management API uses HTTP Basic Authentication. **Always use HTTPS in production!**
+
+```bash
+curl -u admin:password http://localhost:3000/api/plugins
+```
+
+### Kill-Switch
+
+Emergency plugin disable via API or UI:
+
+```bash
+# Disable all plugins immediately
+curl -X POST http://localhost:3000/api/admin/kill-switch/set \
+  -u admin:password \
+  -H "Content-Type: application/json" \
+  -d '{"disabled":true}'
+```
+
+### Security Checklist (Production)
+
+- [ ] Enable HTTPS/TLS (use nginx reverse proxy)
+- [ ] Use strong passwords (20+ characters)
+- [ ] Configure firewall rules (restrict port 3000 to internal network)
+- [ ] Enable log rotation
+- [ ] Review and restrict plugin upload permissions
+- [ ] Monitor audit logs for suspicious activity
+
+**⚠️ Important:** Plugins run in-process with full server privileges. Only upload trusted plugins. See [Plugin Isolation Plan](specs/001-websocket-plugin-server/PLUGIN_ISOLATION_PLAN.md) for future sandboxing.
+
+---
+
+## 📊 API Endpoints
+
+### Plugin Management
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| `POST` | `/api/plugins/upload` | Upload plugin binary + manifest |
+| `GET` | `/api/plugins` | List all plugins |
+| `GET` | `/api/plugins/:id` | Get plugin details |
+| `POST` | `/api/plugins/:id/enable` | Enable plugin |
+| `POST` | `/api/plugins/:id/disable` | Disable plugin |
+| `DELETE` | `/api/plugins/:id` | Remove plugin |
+
+### Administration
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| `GET` | `/api/admin/kill-switch` | Get kill-switch status |
+| `POST` | `/api/admin/kill-switch/toggle` | Toggle kill-switch |
+| `POST` | `/api/admin/kill-switch/set` | Set kill-switch state |
+
+### Commands Registry
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| `GET` | `/api/commands` | List all available commands (including plugin commands) |
+
+Full API specification: [OpenAPI YAML](specs/001-websocket-plugin-server/contracts/openapi.yaml)
+
+---
+
+## 🧪 Testing
+
+### Unit Tests (Web Server)
+
+```bash
+cd server/web
+npm test
+```
+
+**Tests:**
+- Manifest validation (2 tests)
+- Rate limiting (2 tests)
+- Kill-switch API (2 tests)
+
+### Integration Tests
+
+```bash
+cd server/socket/tests
+python3 plugin_integration_test.py
+```
+
+**Prerequisites:**
+1. WebSocket server running on port 9000
+2. Web server running on port 3000
+3. Echo plugin uploaded and enabled
+
+See [Integration Test Guide](specs/001-websocket-plugin-server/INTEGRATION_TEST_GUIDE.md) for detailed procedures.
+
+---
+
+## 🛠️ Configuration
+
+### Environment Variables (Web Server)
+
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `PORT` | 3000 | HTTP server port |
+| `ADMIN_USERNAME` | admin | Basic auth username |
+| `ADMIN_PASSWORD` | (required) | Basic auth password |
+| `MAX_PLUGIN_SIZE_MB` | 50 | Max plugin file size |
+| `NODE_ENV` | development | Environment mode |
+
+### Command Line Options (Socket Server)
+
+```bash
+./socket-server --port 9000
+```
+
+| Option | Default | Description |
+|--------|---------|-------------|
+| `--port PORT` | 9000 | WebSocket server port |
+| `--help` | - | Show help message |
+
+---
+
+## 📈 Performance
+
+### Target Metrics
+
+- **Message Latency:** p95 < 250ms (up to 50 concurrent clients)
+- **Plugin Enable Time:** < 2 seconds
+- **Memory Usage:** ~10MB per plugin process (future isolation)
+- **Throughput:** 1000+ messages/second
+
+### Monitoring
+
+Logs are stored in:
+- Web audit: `server/web/logs/audit.log`
+- Web errors: `server/web/logs/errors.log`
+- Socket audit: `server/socket/build/logs/socket_audit.log`
+- Socket errors: `server/socket/build/logs/socket_errors.log`
+
+All logs use JSON Lines format for easy parsing.
+
+---
+
+## 🐛 Troubleshooting
+
+### Plugin Won't Load
+
+**Problem:** Plugin shows "uploaded" but not "enabled"
+
+**Solutions:**
+1. Wait 2 seconds for polling cycle
+2. Check `.enabled` flag exists: `ls -la server/libraries/my-plugin/.enabled`
+3. Check socket server logs: `tail -f server/socket/build/logs/socket_audit.log`
+4. Verify plugin architecture matches server (x86_64)
+
+### "Plugin System Disabled" Error
+
+**Problem:** Clients receive error when invoking commands
+
+**Solution:** Disable kill-switch
+```bash
+curl -X POST http://localhost:3000/api/admin/kill-switch/set \
+  -u admin:password \
+  -H "Content-Type: application/json" \
+  -d '{"disabled":false}'
+```
+
+### Port Already in Use
+
+**Problem:** `Error: Address already in use`
+
+**Solution:**
+```bash
+# Find process using port 9000
+lsof -i :9000  # Linux/Mac
+netstat -ano | findstr :9000  # Windows
+
+# Kill process
+kill -9 <PID>
+```
+
+More solutions: [Operator Guide - Troubleshooting](specs/001-websocket-plugin-server/OPERATOR_GUIDE.md#troubleshooting)
+
+---
+
+## 🗺️ Roadmap
+
+### Completed ✅
+- [x] WebSocket server with client registry
+- [x] Dynamic plugin loading (dlopen-based)
+- [x] Web management API
+- [x] Plugin management UI
+- [x] Audit logging
+- [x] Kill-switch mechanism
+- [x] Example echo plugin
+
+### In Progress 🔄
+- [ ] Performance harness and benchmarking (T012B)
+- [ ] C++ rate limiting (T012C)
+
+### Planned 📋
+- [ ] Helper-process plugin isolation (4-5 weeks)
+- [ ] TLS/HTTPS for WebSocket connections
+- [ ] Plugin versioning and updates
+- [ ] Plugin marketplace
+- [ ] Role-based access control (RBAC)
+
+See [Plugin Isolation Plan](specs/001-websocket-plugin-server/PLUGIN_ISOLATION_PLAN.md) for security enhancements.
+
+---
+
+## 🤝 Contributing
+
+### Development Setup
+
+1. Fork the repository
+2. Create a feature branch: `git checkout -b feature/my-feature`
+3. Make changes and test
+4. Commit with clear messages: `git commit -m "Add feature X"`
+5. Push and create pull request
+
+### Code Style
+
+- **C++:** Follow Google C++ Style Guide
+- **JavaScript:** ESLint with Airbnb config
+- **Documentation:** Markdown with proper headers
+
+### Testing Requirements
+
+- All new features must include tests
+- Unit tests for business logic
+- Integration tests for end-to-end flows
+- Performance tests for critical paths
+
+---
+
+## 📄 License
+
+This project is licensed under the MIT License - see the LICENSE file for details.
+
+---
+
+## 🙏 Acknowledgments
+
+- **WebSocket Protocol:** RFC 6455
+- **Plugin Architecture:** Inspired by Nginx modules and VSCode extensions
+- **Security Design:** OWASP guidelines and secure coding practices
+
+---
+
+## 📞 Support
+
+- **Documentation:** [specs/001-websocket-plugin-server/](specs/001-websocket-plugin-server/)
+- **Issues:** Create a GitHub issue with detailed description
+- **Security:** Report security vulnerabilities to security@example.com
+
+---
+
+## 🔗 Related Projects
+
+- **Echo Plugin Example:** `server/libraries/examples/echo-plugin/`
+- **Python Client:** `client/python-client/`
+- **API Contracts:** `specs/001-websocket-plugin-server/contracts/`
+
+---
+
+**Built with ❤️ by the Platform Engineering Team**
+
+**Version:** 1.0.0 | **Last Updated:** 2025-10-22
