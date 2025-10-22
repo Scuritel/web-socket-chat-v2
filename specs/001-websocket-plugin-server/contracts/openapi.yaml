@@ -78,5 +78,40 @@ paths:
       responses:
         '200':
           description: command list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CommandsList'
+        '500':
+          description: server error
+          content:
+            application/json:
+              schema:
+                $ref: './error_schema.json'
 servers:
   - url: http://localhost:3000
+
+components:
+  schemas:
+    Command:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        input_schema:
+          type: object
+        output_schema:
+          type: object
+      required: [id,name,description]
+    CommandsList:
+      type: object
+      properties:
+        commands:
+          type: array
+          items:
+            $ref: '#/components/schemas/Command'
+      required: [commands]

@@ -1,0 +1,39 @@
+# Node
+node_modules/
+server/web/node_modules/
+dist/
+build/
+*.log
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+*.egg-info/
+
+# C/C++
+build/
+bin/
+obj/
+*.o
+*.so
+*.a
+*.dll
+*.exe
+
+# IDEs
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Misc
+coverage/
+*.tmp
+*.swp
+
+# Libraries upload storage (ignore local binary artifacts by default)
+server/libraries/

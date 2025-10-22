@@ -1,0 +1,9 @@
+node_modules
+.git
+*.log
+.env
+server/libraries
+build
+dist
+__pycache__
+.venv

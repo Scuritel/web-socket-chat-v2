@@ -1,0 +1,25 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Plugin Manifest Schema",
+  "type": "object",
+  "properties": {
+    "manifest_version": { "type": "string" },
+    "plugin_name": { "type": "string" },
+    "plugin_version": { "type": "string" },
+    "commands": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string" },
+          "description": { "type": "string" },
+          "input_schema": { "type": "object" },
+          "output_schema": { "type": "object" },
+          "required_permission": { "type": ["string", "null"] }
+        },
+        "required": ["name","description","input_schema","output_schema"]
+      }
+    }
+  },
+  "required": ["manifest_version","plugin_name","plugin_version","commands"]
+}

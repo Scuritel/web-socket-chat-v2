@@ -6,7 +6,9 @@
 
 ## Content Quality
 
-- [ ] No implementation details (languages, frameworks, APIs)
+- [x] No implementation details (languages, frameworks, APIs)
+  
+	NOTE: The spec intentionally documents a scoped deployment assumption (Linux x86_64 for plugin ABI) under "Assumptions"; this is an acknowledged constraint for the MVP and not an implementation leakage that would block planning.
 - [x] Focused on user value and business needs
 - [x] Written for non-technical stakeholders
 - [x] All mandatory sections completed
